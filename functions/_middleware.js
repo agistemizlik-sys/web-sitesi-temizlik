@@ -396,6 +396,11 @@ export async function onRequest(context) {
 
     if (!isPageRequest) return next();
 
+    // PWA offline / 404 / mobile static pages pass through untouched
+    if (url.pathname === '/offline.html' || url.pathname === '/404.html' || url.pathname.startsWith('/mobile')) {
+      return next();
+    }
+
     // Tek sayfalık SPA: kök dışındaki her sayfa yolu 301 ile köke döner.
     // Pages'in SPA fallback'i her yolu 200 + index.html ile karşıladığından,
     // rastgele URL'ler aksi halde soft-404 olarak indekslenebilirdi.
