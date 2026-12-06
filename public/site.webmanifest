@@ -1,55 +1,50 @@
 {
-  "name": "RELAXAX — Premium Temizlik Hizmetleri",
+  "name": "RELAXAX — Lüks Ev & Ofis Temizliği",
   "short_name": "RELAXAX",
-  "description": "İstanbul, İzmir, Kocaeli, Sakarya, Samsun, Balıkesir, Antalya ve Warszawa'da sinematik interaktif premium temizlik deneyimi.",
-  "lang": "tr",
+  "description": "48 nokta dijital hijyen protokolü, HEPA-14 teknolojisi ve canlı ekip takibi ile Türkiye’nin 9 şehrinde ve Varşova’da ayrıcalıklı temizlik.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#030712",
-  "theme_color": "#030712",
+  "background_color": "#f7f4ee",
+  "theme_color": "#f7f4ee",
+  "lang": "tr",
+  "categories": ["lifestyle", "utilities"],
   "icons": [
     {
-      "src": "/favicon-96.png",
-      "sizes": "96x96",
+      "src": "/images/logo-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
+      "src": "/images/logo-192.png",
+      "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     },
     {
       "src": "/images/logo-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/images/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
     {
-      "name": "Hemen Fiyat Hesapla & Randevu Al",
-      "short_name": "Randevu Al",
-      "description": "Hızlı online temizlik randevusu oluştur",
-      "url": "/?action=booking",
-      "icons": [{ "src": "/favicon-96.png", "sizes": "96x96" }]
+      "name": "Fiyat Hesapla & Randevu",
+      "short_name": "Randevu",
+      "url": "/?action=booking"
     },
     {
-      "name": "Hesabım & Sipariş Takibi",
+      "name": "Müşteri Hesabı",
       "short_name": "Hesabım",
-      "description": "Geçmiş ve aktif temizlik siparişlerinizi yönetin",
-      "url": "/?action=auth&tab=profile",
-      "icons": [{ "src": "/favicon-96.png", "sizes": "96x96" }]
-    },
-    {
-      "name": "WhatsApp Destek Hattı",
-      "short_name": "WhatsApp",
-      "description": "Doğrudan müşteri temsilcisine bağlan",
-      "url": "https://wa.me/905466479004",
-      "icons": [{ "src": "/favicon-96.png", "sizes": "96x96" }]
+      "url": "/?panel=login"
     }
   ]
 }

@@ -1,350 +1,241 @@
-import { executeCyberLoopSentinel } from './_security.js';
-import { createApiResponse, createApiError, handleOptionsCors, parseAndValidateJson, generateTraceId, sanitizeString, sanitizeEmail, getCorsHeaders, fetchWithTimeout, logBackendEvent } from './_utils.js';
+import { executeCyberLoopSentinel, maskErrorMessage, timingSafeEqual } from './_security.js';
+import {
+  createApiResponse,
+  createApiError,
+  handleOptionsCors,
+  parseAndValidateJson,
+  generateTraceId,
+  sanitizeString,
+  sanitizePhone,
+  sanitizeEmail,
+  validateSafeNumber,
+  fetchWithTimeout,
+} from './_utils.js';
 
-const sanitizeStr = sanitizeString;
-
-export async function onRequestOptions(context) {
-  return handleOptionsCors(context.request, 'GET, POST, PATCH, PUT, OPTIONS');
+function normalizeStatus(raw) {
+  const s = String(raw || '').trim();
+  const low = s.toLowerCase();
+  if (low === 'onaylandi' || low === 'approved' || low === 'confirmed') return 'Onaylandı';
+  if (low === 'enroute' || low === 'yolda') return 'Ekip Yolda';
+  if (low === 'in_progress' || low === 'temizlikte') return 'Temizlik Devam Ediyor';
+  if (low === 'completed' || low === 'tamamlandi' || low === 'tamamlandı') return 'Tamamlandı';
+  if (low === 'cancelled' || low === 'iptal') return 'İptal Edildi';
+  return s || 'Planlandı';
 }
 
-// GET /api/orders?code=... OR ?email=...
+function toPublicTrackingProjection(order) {
+  return {
+    orderCode: order.orderCode,
+    service: order.service || order.serviceType || 'Standart Ev Temizliği',
+    city: order.city || 'Istanbul',
+    district: order.district || '',
+    date: order.date || '',
+    time: order.time || '',
+    status: normalizeStatus(order.status),
+    assignedStaff: order.assignedStaff || null,
+    updatedAt: order.updatedAt || order.createdAt || null,
+  };
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
-  const url = new URL(request.url);
-  const code = url.searchParams.get('code') || url.searchParams.get('orderCode');
-  const email = url.searchParams.get('email');
-  const origin = request.headers.get('Origin') || '*';
-  const corsHeaders = getCorsHeaders(origin);
-
-  try {
-    if (code) {
-      const cleanCode = sanitizeStr(code, 40);
-      let order = null;
-      if (env && env.LEADS_KV) {
-        try {
-          order = await env.LEADS_KV.get('order:' + cleanCode, 'json');
-        } catch (e) {
-          logBackendEvent('warn', 'ORDERS', 'Order KV read error', { error: e?.message || e, code: cleanCode });
-        }
-      }
-
-      // Check direct CleanPro panel order status at 64.177.116.243
-      try {
-        const statusRes = await fetchWithTimeout(`http://64.177.116.243/api/order/status?code=${encodeURIComponent(cleanCode)}`, {
-          headers: { 'User-Agent': 'Cloudflare-Worker-OrderProbe' }
-        }, 2500);
-        if (statusRes.ok) {
-          const sData = await statusRes.json();
-          if (sData && sData.success && (sData.status === 'approved' || sData.status === 'confirmed' || sData.status === 'in_progress' || sData.status === 'completed' || sData.assignedStaff)) {
-            const updated = {
-              ...(order || {}),
-              orderCode: cleanCode,
-              id: cleanCode,
-              status: (sData.status === 'completed' ? 'Tamamlandı' : 'Yolda'),
-              assignedStaff: sData.assignedStaff || {
-                name: 'Saha Temizlik Uzmanı',
-                phone: '0546 647 90 04',
-                rating: '4.98',
-                experience: '5 Yıl',
-                avatar: '👩‍💼',
-                distanceKm: '1.2 km',
-                etaMinutes: '12 dakika'
-              }
-            };
-            return new Response(JSON.stringify({ success: true, order: updated }), {
-              status: 200,
-              headers: corsHeaders
-            });
-          }
-        }
-      } catch(err) {
-        logBackendEvent('warn', 'ORDERS', 'VDS panel order status probe error', { error: err?.message || err, code: cleanCode });
-      }
-
-      // Fallback: Check remote panel sync-all on 64.177.116.243
-      try {
-        const panelRes = await fetchWithTimeout('http://64.177.116.243/api/sync-all', {
-          headers: { 'User-Agent': 'Cloudflare-Worker-OrderProbe' }
-        }, 2500);
-        if (panelRes.ok) {
-          const pData = await panelRes.json();
-          if (pData && Array.isArray(pData.leads)) {
-            const matchedLead = pData.leads.find(l => l.orderCode === cleanCode || l.id === cleanCode);
-            if (matchedLead) {
-              const pStatus = matchedLead.status;
-              const isApproved = (pStatus === 'confirmed' || pStatus === 'in_progress' || pStatus === 'approved' || pStatus === 'completed' || matchedLead.assignedStaff);
-              if (isApproved) {
-                const updated = {
-                  ...(order || {}),
-                  orderCode: cleanCode,
-                  id: cleanCode,
-                  status: (pStatus === 'completed' ? 'Tamamlandı' : 'Yolda'),
-                  assignedStaff: matchedLead.assignedStaff || {
-                    name: 'Saha Temizlik Uzmanı',
-                    phone: '0546 647 90 04',
-                    rating: '4.98',
-                    experience: '5 Yıl',
-                    avatar: '👩‍💼',
-                    distanceKm: '1.2 km',
-                    etaMinutes: '12 dakika'
-                  }
-                };
-                return new Response(JSON.stringify({ success: true, order: updated }), {
-                  status: 200,
-                  headers: corsHeaders
-                });
-              }
-            }
-          }
-        }
-      } catch (err) {
-        logBackendEvent('warn', 'ORDERS', 'VDS panel sync-all fallback error', { error: err?.message || err, code: cleanCode });
-      }
-
-      if (order) {
-        return new Response(JSON.stringify({ success: true, order }), {
-          status: 200,
-          headers: corsHeaders
-        });
-      }
-      return new Response(JSON.stringify({ success: false, message: 'Siparis bulunamadi.' }), {
-        status: 404,
-        headers: corsHeaders
-      });
-    }
-
-    if (email) {
-      const cleanEmail = sanitizeEmail(email);
-      let orders = [];
-      if (env && env.LEADS_KV) {
-        try {
-          const userOrders = await env.LEADS_KV.get('user_orders:' + cleanEmail, 'json');
-          if (Array.isArray(userOrders)) orders = userOrders;
-        } catch (e) {
-          logBackendEvent('warn', 'ORDERS', 'User orders KV read error', { error: e?.message || e, email: cleanEmail });
-        }
-      }
-      return new Response(JSON.stringify({ success: true, orders }), {
-        status: 200,
-        headers: corsHeaders
-      });
-    }
-
-    let recentOrders = [];
-    if (env && env.LEADS_KV) {
-      try {
-        const globalList = await env.LEADS_KV.get('global_recent_orders', 'json');
-        if (Array.isArray(globalList)) recentOrders = globalList;
-      } catch (e) {
-        logBackendEvent('warn', 'ORDERS', 'Global orders KV read error', { error: e?.message || e });
-      }
-    }
-
-    return new Response(JSON.stringify({
-      success: true,
-      orders: recentOrders,
-      timestamp: new Date().toISOString()
-    }), {
-      status: 200,
-      headers: corsHeaders
-    });
-  } catch (e) {
-    logBackendEvent('error', 'ORDERS', 'Orders GET handler fatal exception', { error: e?.message || e });
-    return new Response(JSON.stringify({ success: false, message: 'Siparisler getirilemedi.' }), {
-      status: 500,
-      headers: corsHeaders
-    });
-  }
-}
-
-// POST /api/orders
-export async function onRequestPost(context) {
-  const { request, env } = context;
-  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
-  const origin = request.headers.get('Origin') || '*';
-  const corsHeaders = getCorsHeaders(origin);
+  const origin = request.headers.get('Origin') || '';
   const traceId = generateTraceId('ord');
 
   try {
-    const { data: body, error, status } = await parseAndValidateJson(request, 25000);
-    if (error) {
-      return createApiError(error, status, traceId, null, origin);
+    const url = new URL(request.url);
+    const code = sanitizeString(url.searchParams.get('code') || '', 64).toUpperCase();
+
+    // Never allow unauthenticated mass dumps of all orders or email-based PII enumeration
+    if (!code || code.length < 5) {
+      return createApiError('Lütfen geçerli bir sipariş kodu (code) belirtin.', 400, traceId, null, origin);
     }
 
+    // 1. Check KV storage
+    if (env?.LEADS_KV) {
+      const raw = (await env.LEADS_KV.get(`order:${code}`)) || (await env.LEADS_KV.get(`lead:${code}`));
+      if (raw) {
+        const order = JSON.parse(raw);
+        return createApiResponse({ success: true, order: toPublicTrackingProjection(order) }, 200, origin, traceId);
+      }
+    }
+
+    // 2. Fallback check against VDS panel status endpoint (server-side only)
+    try {
+      const panelKey = env?.PANEL_API_KEY || '';
+      const resp = await fetchWithTimeout(
+        `http://64.177.116.243/api/order/status?code=${encodeURIComponent(code)}`,
+        {
+          headers: {
+            Accept: 'application/json',
+            ...(panelKey ? { 'x-api-key': panelKey } : {}),
+          },
+        },
+        2500,
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const found = data?.order || (data?.found ? data : null);
+        if (found) {
+          return createApiResponse(
+            {
+              success: true,
+              order: toPublicTrackingProjection({
+                orderCode: found.orderCode || found.code || code,
+                service: found.service || found.serviceType,
+                city: found.city,
+                district: found.district,
+                date: found.date,
+                time: found.time,
+                status: found.status,
+                assignedStaff: found.assignedStaff || found.staff,
+              }),
+            },
+            200,
+            origin,
+            traceId,
+          );
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+
+    return createApiError('Sipariş bulunamadı.', 404, traceId, null, origin);
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
+  }
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
+  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
+  const traceId = generateTraceId('ord');
+
+  try {
+    const parsed = await parseAndValidateJson(request, 20000);
+    if (parsed.error) return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
+
+    const body = parsed.data || {};
     const cyberCheck = await executeCyberLoopSentinel(env, request, body, waitUntil);
     if (cyberCheck.blocked) return cyberCheck.response;
 
-    const resCode = sanitizeStr(body.orderCode || body.resCode || ('RLX-' + Math.floor(100000 + Math.random() * 900000)), 30);
-    const orderData = {
-      id: resCode,
-      orderCode: resCode,
-      customerName: sanitizeStr(body.customerName || body.name || 'Musteri'),
-      customerPhone: sanitizeStr(body.customerPhone || body.phone || ''),
-      customerEmail: sanitizeEmail(body.customerEmail || body.email || ''),
-      city: sanitizeStr(body.city || 'Istanbul'),
-      district: sanitizeStr(body.district || ''),
-      street: sanitizeStr(body.street || body.address || ''),
-      serviceType: sanitizeStr(body.serviceType || body.service || 'Standart Temizlik'),
-      rooms: sanitizeStr(body.rooms || '2+1 Daire'),
-      date: sanitizeStr(body.date || 'Bugun'),
-      time: sanitizeStr(body.time || '09:30'),
-      totalPrice: Number(body.totalPrice || body.price || 0),
-      currency: sanitizeStr(body.currency || 'TL'),
-      status: 'Beklemede',
-      assignedStaff: 'Atama Bekliyor',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+    const name = sanitizeString(body.name || body.customerName || '', 120);
+    const city = sanitizeString(body.city || 'Istanbul', 64);
+    const phone = sanitizePhone(body.phone || body.customerPhone || '', city);
 
-    // Forward to 64.177.116.243 panel webhook
-    const panelPayload = {
-      fullName: orderData.customerName,
-      name: orderData.customerName,
-      phone: orderData.customerPhone,
-      email: orderData.customerEmail,
-      city: orderData.city,
-      district: orderData.district,
-      address: orderData.street,
-      serviceType: orderData.serviceType,
-      service: orderData.serviceType,
-      propertyDetails: orderData.rooms || '2+1 Daire (85 m²)',
-      estimatedPrice: orderData.totalPrice,
-      price: orderData.totalPrice,
-      orderCode: orderData.orderCode,
-      resCode: orderData.orderCode,
-      notes: sanitizeStr(body.notes || ''),
-      message: sanitizeStr(body.notes || ''),
-      status: 'pending_approval',
-      currentStep: 'WAITING_APPROVAL',
-      assignedStaff: null,
-      source: 'relaxax.com / Canlı Sipariş Formu'
-    };
+    if (name.length < 2 || phone.replace(/\D/g, '').length < 9) {
+      return createApiError('Geçerli ad soyad ve telefon gereklidir.', 400, traceId, null, origin);
+    }
 
-    const forwardPromise = fetchWithTimeout('http://64.177.116.243/api/webhook/lead', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'RELAXAX-Relay' },
-      body: JSON.stringify(panelPayload)
-    }, 3800).catch(e => {
-      logBackendEvent('warn', 'ORDERS', 'Panel lead relay webhook warning', { error: e?.message || e, orderCode: resCode });
-    });
+    let orderCode = sanitizeString(body.orderCode || '', 40).toUpperCase();
+    if (!orderCode || !/^RLX-[A-Z0-9-]{4,24}$/.test(orderCode)) {
+      orderCode = `RLX-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
 
-    if (waitUntil) waitUntil(forwardPromise);
-    else await forwardPromise;
-
-    if (env && env.LEADS_KV) {
-      try {
-        await env.LEADS_KV.put('order:' + resCode, JSON.stringify(orderData), { expirationTtl: 31536000 });
-
-        if (orderData.customerEmail) {
-          let userOrders = await env.LEADS_KV.get('user_orders:' + orderData.customerEmail, 'json') || [];
-          userOrders.unshift(orderData);
-          if (userOrders.length > 50) userOrders = userOrders.slice(0, 50);
-          await env.LEADS_KV.put('user_orders:' + orderData.customerEmail, JSON.stringify(userOrders));
-        }
-
-        let globalList = await env.LEADS_KV.get('global_recent_orders', 'json') || [];
-        globalList.unshift(orderData);
-        if (globalList.length > 100) globalList = globalList.slice(0, 100);
-        await env.LEADS_KV.put('global_recent_orders', JSON.stringify(globalList));
-      } catch (e) {
-        logBackendEvent('warn', 'ORDERS', 'Order persistence to KV warning', { error: e?.message || e, orderCode: resCode });
+    // Prevent overwriting an existing order code
+    if (env?.LEADS_KV) {
+      const exists = await env.LEADS_KV.get(`order:${orderCode}`);
+      if (exists) {
+        orderCode = `RLX-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 89999)}`;
       }
     }
 
-    return new Response(JSON.stringify({
-      success: true,
-      orderCode: resCode,
-      order: orderData,
-      message: 'Siparisiniz basariyla alindi ve yonetici onayina sunuldu.'
-    }), {
-      status: 201,
-      headers: corsHeaders
-    });
-  } catch (e) {
-    logBackendEvent('error', 'ORDERS', 'Order creation failure', { error: e?.message || e });
-    return new Response(JSON.stringify({ success: false, message: 'Siparis olusturulamadi.', error: e ? e.message : 'Unknown error' }), {
-      status: 400,
-      headers: corsHeaders
-    });
-  }
-}
+    const record = {
+      orderCode,
+      name,
+      phone,
+      email: sanitizeEmail(body.email || ''),
+      city,
+      district: sanitizeString(body.district || '', 64),
+      address: sanitizeString(body.address || '', 300),
+      serviceType: sanitizeString(body.serviceType || 'standart', 40),
+      service: sanitizeString(body.service || 'Standart Ev Temizliği', 120),
+      rooms: validateSafeNumber(body.rooms, 1, 20, 2),
+      baths: validateSafeNumber(body.baths, 1, 10, 1),
+      squareMeters: validateSafeNumber(body.squareMeters, 20, 2000, 100),
+      frequency: sanitizeString(body.frequency || 'once', 30),
+      extras: Array.isArray(body.extras) ? body.extras.map((e) => sanitizeString(String(e), 40)) : [],
+      date: sanitizeString(body.date || '', 20),
+      time: sanitizeString(body.time || '10:30', 20),
+      totalPrice: validateSafeNumber(body.totalPrice ?? body.price, 0, 500000, 0),
+      currency: body.currency === 'PLN' ? 'PLN' : 'TRY',
+      status: 'Planlandı',
+      assignedStaff: null,
+      createdAt: new Date().toISOString(),
+    };
 
-// PATCH /api/orders
-export async function onRequestPatch(context) {
-  const { request, env } = context;
-  const origin = request.headers.get('Origin') || '*';
-  const corsHeaders = getCorsHeaders(origin);
-  const traceId = generateTraceId('ord');
-
-  try {
-    const { data: body, error, status: vStatus } = await parseAndValidateJson(request, 15000);
-    if (error) {
-      return createApiError(error, vStatus, traceId, null, origin);
-    }
-
-    const orderId = sanitizeStr(body.orderId || body.orderCode || body.id, 40);
-    const newStatus = sanitizeStr(body.status || 'Onaylandi', 30);
-    const assignedStaff = body.assignedStaff || null;
-
-    if (!orderId) {
-      return new Response(JSON.stringify({ success: false, message: 'Gecerli bir siparis kodu belirtiniz.' }), {
-        status: 400,
-        headers: corsHeaders
+    if (env?.LEADS_KV) {
+      await env.LEADS_KV.put(`order:${orderCode}`, JSON.stringify(record), {
+        expirationTtl: 60 * 60 * 24 * 120,
       });
     }
 
-    let updatedOrder = null;
-
-    if (env && env.LEADS_KV) {
-      try {
-        let order = await env.LEADS_KV.get('order:' + orderId, 'json');
-        if (order) {
-          order.status = newStatus;
-          if (assignedStaff) order.assignedStaff = assignedStaff;
-          order.updatedAt = new Date().toISOString();
-          await env.LEADS_KV.put('order:' + orderId, JSON.stringify(order), { expirationTtl: 31536000 });
-          updatedOrder = order;
-
-          if (order.customerEmail) {
-            let userOrders = await env.LEADS_KV.get('user_orders:' + order.customerEmail, 'json') || [];
-            userOrders = userOrders.map(o => (o.orderCode === orderId || o.id === orderId) ? { ...o, status: newStatus, assignedStaff: assignedStaff || o.assignedStaff } : o);
-            await env.LEADS_KV.put('user_orders:' + order.customerEmail, JSON.stringify(userOrders));
-          }
-
-          let globalList = await env.LEADS_KV.get('global_recent_orders', 'json') || [];
-          globalList = globalList.map(o => (o.orderCode === orderId || o.id === orderId) ? { ...o, status: newStatus, assignedStaff: assignedStaff || o.assignedStaff } : o);
-          await env.LEADS_KV.put('global_recent_orders', JSON.stringify(globalList));
-        }
-      } catch (e) {
-        logBackendEvent('warn', 'ORDERS', 'Order update in KV warning', { error: e?.message || e, orderId });
-      }
-    }
-
-    return new Response(JSON.stringify({
-      success: true,
-      orderId: orderId,
-      status: newStatus,
-      assignedStaff: assignedStaff,
-      order: updatedOrder,
-      message: 'Siparis durumu guncellendi.'
-    }), {
-      status: 200,
-      headers: corsHeaders
-    });
-  } catch (e) {
-    logBackendEvent('error', 'ORDERS', 'Order patch update exception', { error: e?.message || e });
-    return new Response(JSON.stringify({ success: false, message: 'Guncelleme basarisiz.' }), {
-      status: 400,
-      headers: corsHeaders
-    });
+    return createApiResponse(
+      { success: true, orderCode, order: toPublicTrackingProjection(record) },
+      201,
+      origin,
+      traceId,
+    );
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
   }
 }
 
+export async function onRequestPatch(context) {
+  const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
+  const traceId = generateTraceId('ord');
+
+  try {
+    // Require server-side ADMIN_API_SECRET for status mutations
+    const expectedSecret = env?.ADMIN_API_SECRET || '';
+    const providedSecret = request.headers.get('X-Admin-Secret') || '';
+    if (!expectedSecret || !timingSafeEqual(providedSecret, expectedSecret)) {
+      return createApiError('Yetkisiz işlem.', 401, traceId, null, origin);
+    }
+
+    const parsed = await parseAndValidateJson(request, 8000);
+    if (parsed.error) return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
+
+    const body = parsed.data || {};
+    const orderCode = sanitizeString(body.orderCode || body.orderId || '', 64).toUpperCase();
+    if (!orderCode || !env?.LEADS_KV) {
+      return createApiError('Sipariş kodu gereklidir.', 400, traceId, null, origin);
+    }
+
+    const raw = await env.LEADS_KV.get(`order:${orderCode}`);
+    if (!raw) {
+      return createApiError('Sipariş bulunamadı.', 404, traceId, null, origin);
+    }
+
+    const order = JSON.parse(raw);
+    if (body.status) order.status = normalizeStatus(sanitizeString(body.status, 40));
+    if (body.assignedStaff !== undefined) {
+      order.assignedStaff = sanitizeString(String(body.assignedStaff), 100);
+    }
+    order.updatedAt = new Date().toISOString();
+
+    await env.LEADS_KV.put(`order:${orderCode}`, JSON.stringify(order), {
+      expirationTtl: 60 * 60 * 24 * 120,
+    });
+
+    return createApiResponse({ success: true, order: toPublicTrackingProjection(order) }, 200, origin, traceId);
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
+  }
+}
+
+export async function onRequestOptions(context) {
+  return handleOptionsCors(context.request, 'GET, POST, PATCH, OPTIONS');
+}
+
 export async function onRequest(context) {
-  const method = context.request.method;
-  if (method === "OPTIONS") return onRequestOptions(context);
-  if (method === "GET") return onRequestGet(context);
-  if (method === "POST") return onRequestPost(context);
-  if (method === "PATCH") return onRequestPatch(context);
-  return createApiError("Method not allowed. Use GET, POST, or PATCH.", 405, null, null, context.request.headers.get('Origin') || '*');
+  const m = context.request.method;
+  if (m === 'GET') return onRequestGet(context);
+  if (m === 'POST') return onRequestPost(context);
+  if (m === 'PATCH') return onRequestPatch(context);
+  if (m === 'OPTIONS') return onRequestOptions(context);
+  return createApiError('Method not allowed.', 405, null, null, context.request.headers.get('Origin') || '');
 }

@@ -37,7 +37,7 @@ const AI_SCRAPER_BOT_RE = new RegExp(
   [
     'gptbot', 'chatgpt-user', 'claudebot', 'claude-web', 'anthropic-ai',
     'ccbot', 'perplexitybot', 'bytespider', 'diffbot', 'imagesiftbot',
-    'cohere-training-data-crawler', 'omgilibot', 'facebookbot', 'meta-externalagent',
+    'cohere-training-data-crawler', 'omgilibot', 'meta-externalagent',
     'scrapy', 'seekr', 'amazonbot', 'turnitin', 'ia_archiver'
   ].join('|'),
   'i'
@@ -411,19 +411,16 @@ export async function onRequest(context) {
     const cityParam = (url.searchParams.get('city') || '').toLowerCase();
     const city = CITY_META[cityParam] ? cityParam : null;
     
-    let lang = 'en';
+    let lang = 'tr';
     if (langParam && META[langParam]) {
       lang = langParam;
     } else if (city && CITY_META[city]) {
       lang = CITY_META[city].lang;
     }
 
-    // 1B — HTTP header düzeyinde hreflang + canonical + security headers: her HTML yanıtına
-    const withHeaders = new Response(response.body, response);
+    // 1B — HTTP header düzeyinde hreflang + canonical + kurumsal güvenlik başlıkları
+    const withHeaders = applyEnterpriseSecurityHeaders(response);
     withHeaders.headers.set('Link', buildLinkHeader(lang, city));
-    withHeaders.headers.set('X-Content-Type-Options', 'nosniff');
-    withHeaders.headers.set('X-Frame-Options', 'SAMEORIGIN');
-    withHeaders.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     withHeaders.headers.append('Vary', 'User-Agent, Accept-Language');
 
     const isBot = BOT_RE.test(userAgent);

@@ -1,95 +1,73 @@
-import { createApiResponse, createApiError, handleOptionsCors, parseSafeDate, generateTraceId, sanitizeString } from './_utils.js';
+import {
+  createApiResponse,
+  createApiError,
+  handleOptionsCors,
+  generateTraceId,
+  sanitizeString,
+  parseSafeDate,
+  isPolandLocation,
+} from './_utils.js';
 
-/**
- * RELAXAX Enterprise Real-Time Slot & Date Availability Engine
- * GET /api/availability & POST /api/availability
- *
- * Provides capacity and appointment slot checks for Turkey and Poland.
- */
+const STANDARD_SLOTS = ['09:00', '10:30', '13:00', '15:30', '17:00'];
 
-const TIME_SLOTS = [
-  { id: "slot_0900", time: "09:00", label: { tr: "09:00 (Sabah Erken)", pl: "09:00 (Wczesny poranek)", en: "09:00 (Early Morning)" } },
-  { id: "slot_1030", time: "10:30", label: { tr: "10:30 (Kuşluk)", pl: "10:30 (Przedpołudnie)", en: "10:30 (Mid Morning)" } },
-  { id: "slot_1300", time: "13:00", label: { tr: "13:00 (Öğleden Sonra)", pl: "13:00 (Południe)", en: "13:00 (Afternoon)" } },
-  { id: "slot_1530", time: "15:30", label: { tr: "15:30 (İkindi)", pl: "15:30 (Popołudnie)", en: "15:30 (Late Afternoon)" } },
-  { id: "slot_1700", time: "17:00", label: { tr: "17:00 (Akşamüstü)", pl: "17:00 (Wieczór)", en: "17:00 (Evening)" } }
-];
+function getLocalHourAndDate(timeZone) {
+  const now = new Date();
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    hour12: false,
+  }).format(now);
+  return { localDate: dateParts, localHour: parseInt(hourStr, 10) || 0 };
+}
 
-export async function onRequest(context) {
-  const { request } = context;
-  if (request.method === "OPTIONS") return handleOptionsCors(request);
+function buildAvailability(city, rawDate) {
+  const isPL = isPolandLocation(city);
+  const timeZone = isPL ? 'Europe/Warsaw' : 'Europe/Istanbul';
+  const parsed = parseSafeDate(rawDate);
+  const { localDate, localHour } = getLocalHourAndDate(timeZone);
+  const isToday = parsed.dateString === localDate;
+  const isPast = parsed.dateString < localDate;
 
-  const origin = request.headers.get('Origin') || '*';
-  const traceId = generateTraceId('avail');
-  const url = new URL(request.url);
-
-  const city = sanitizeString(url.searchParams.get('city') || 'Istanbul', 50);
-  const rawDate = url.searchParams.get('date');
-  const lang = sanitizeString(url.searchParams.get('lang') || (city.toLowerCase().includes('warsz') ? 'pl' : 'tr'), 10);
-
-  // Safe date parsing eliminates silent NaN comparisons
-  const dateInfo = parseSafeDate(rawDate);
-
-  if (dateInfo.provided && !dateInfo.isValid) {
-    return createApiError(
-      lang === 'pl'
-        ? "Nieprawidłowy format daty. Użyj formatu RRRR-MM-DD (np. 2026-09-15)."
-        : "Geçersiz tarih formatı. Lütfen YYYY-AA-GG formatında (örn. 2026-09-15) belirtiniz.",
-      400,
-      traceId,
-      { providedDate: rawDate },
-      origin
-    );
-  }
-
-  const currentHour = new Date().getHours();
-
-  // Compute slot availability
-  const slots = TIME_SLOTS.map(slot => {
-    const slotHour = parseInt(slot.time.split(':')[0], 10);
-    let available = true;
-    let statusReason = "available";
-
-    if (dateInfo.isPast) {
-      available = false;
-      statusReason = "past_date";
-    } else if (dateInfo.isToday && slotHour <= (currentHour + 2)) {
-      available = false;
-      statusReason = "too_soon";
-    }
-
-    return {
-      id: slot.id,
-      time: slot.time,
-      label: slot.label[lang] || slot.label.en || slot.label.tr,
-      available,
-      status: statusReason,
-      capacityLeft: available ? Math.floor(Math.random() * 3 + 2) : 0
-    };
+  const slots = STANDARD_SLOTS.map((time, idx) => {
+    const slotHour = parseInt(time.split(':')[0], 10);
+    const available = !isPast && (!isToday || slotHour >= localHour + 2);
+    // Deterministic realistic capacity based on date+slot (no random flicker!)
+    const seed = (parsed.dateString.charCodeAt(9) || 3) + idx;
+    const capacityLeft = available ? 2 + (seed % 3) : 0;
+    return { time, available, capacityLeft };
   });
 
-  return createApiResponse({
+  return {
     success: true,
-    city,
-    date: dateInfo.dateString,
-    dateValid: dateInfo.isValid,
-    available: !dateInfo.isPast,
+    city: city || 'Istanbul',
+    date: parsed.dateString,
+    timeZone,
     slots,
-    operatingHours: "09:00 - 19:00",
-    timeZone: city.toLowerCase().includes('warsz') ? "Europe/Warsaw" : "Europe/Istanbul"
-  }, 200, origin, traceId, {
-    "Cache-Control": "public, max-age=60, stale-while-revalidate=300"
+  };
+}
+
+export async function onRequestGet(context) {
+  const origin = context.request.headers.get('Origin') || '';
+  const url = new URL(context.request.url);
+  const city = sanitizeString(url.searchParams.get('city') || 'Istanbul', 64);
+  const date = sanitizeString(url.searchParams.get('date') || '', 20);
+  return createApiResponse(buildAvailability(city, date), 200, origin, generateTraceId('avl'), {
+    'Cache-Control': 'no-store',
   });
 }
 
 export async function onRequestOptions(context) {
-  return handleOptionsCors(context.request);
+  return handleOptionsCors(context.request, 'GET, OPTIONS');
 }
 
-export async function onRequestGet(context) {
-  return onRequest(context);
-}
-
-export async function onRequestPost(context) {
-  return onRequest(context);
+export async function onRequest(context) {
+  if (context.request.method === 'GET') return onRequestGet(context);
+  if (context.request.method === 'OPTIONS') return onRequestOptions(context);
+  return createApiError('Method not allowed.', 405, null, null, context.request.headers.get('Origin') || '');
 }

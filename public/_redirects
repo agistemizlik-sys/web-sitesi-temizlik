@@ -1,6 +1,3 @@
-# Cloudflare Pages Redirects
-/admin    /?panel=admin    302
-/staff    /?panel=staff    302
-/apply    /?panel=apply    302
-/login    /?auth=login     302
-/register /?auth=register  302
+/login /?panel=login 302
+/register /?panel=register 302
+/booking /?action=booking 302

@@ -1,72 +1,113 @@
+const ALLOWED_EXACT_HOSTS = new Set([
+  'relaxax.com',
+  'www.relaxax.com',
+  'panel.relaxax.com',
+  'localhost',
+  '127.0.0.1',
+]);
+
+const POLAND_DISTRICTS = new Set([
+  'warszawa', 'warsaw', 'varsova', 'varşova',
+  'srodmiescie', 'śródmieście', 'mokotow', 'mokotów', 'wola', 'wilanow', 'wilanów',
+  'ursynow', 'ursynów', 'zoliborz', 'żoliborz', 'ochota', 'praga', 'praga-poludnie',
+  'praga-południe', 'praga-polnoc', 'praga-północ', 'bielany', 'bemowo', 'bialoleka',
+  'białołęka', 'targowek', 'targówek', 'wlochy', 'włochy', 'wawer', 'piaseczno',
+  'ursus', 'rembertow', 'rembertów', 'wesola', 'wesoła', 'krakow', 'kraków',
+  'gdansk', 'gdańsk', 'wroclaw', 'wrocław', 'poznan', 'poznań',
+]);
+
+export function isPolandLocation(cityOrDistrict = '') {
+  const norm = String(cityOrDistrict || '').trim().toLowerCase();
+  if (!norm) return false;
+  if (norm.includes('warsz') || norm.includes('warsaw') || norm.includes('poland') || norm.includes('polska')) {
+    return true;
+  }
+  return POLAND_DISTRICTS.has(norm);
+}
+
+export function isAllowedOrigin(origin) {
+  if (!origin || typeof origin !== 'string') return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_EXACT_HOSTS.has(host)) return true;
+    if (host.endsWith('.relaxax.com') || host.endsWith('.web-temizlik-sitesi.pages.dev')) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function getCorsHeaders(origin, methods = 'GET, POST, PATCH, PUT, DELETE, OPTIONS, HEAD') {
-  const allowed = (origin && (
-    origin.endsWith('relaxax.com') ||
-    origin.endsWith('pages.dev') ||
-    origin.includes('localhost') ||
-    origin.includes('127.0.0.1')
-  )) ? origin : '*';
+  const allowed = isAllowedOrigin(origin) ? origin : 'https://relaxax.com';
 
   return {
     'Access-Control-Allow-Origin': allowed,
+    'Vary': 'Origin',
     'Access-Control-Allow-Methods': methods,
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-api-key, X-RELAXAX-Signature, X-RELAXAX-CSRF-Token, X-RELAXAX-Trace-ID',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-api-key, X-RELAXAX-Signature, X-RELAXAX-CSRF-Token, X-RELAXAX-Trace-ID, X-Client-Timestamp, X-Requested-With, X-Admin-Secret',
     'Access-Control-Max-Age': '86400',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
-    'Referrer-Policy': 'strict-origin-when-cross-origin'
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
   };
 }
 
 export function handleOptionsCors(request, methods = 'GET, POST, PATCH, PUT, DELETE, OPTIONS, HEAD') {
-  const origin = (request && request.headers) ? request.headers.get('Origin') || '*' : '*';
+  const origin = request?.headers?.get('Origin') || '';
   return new Response(null, {
     status: 204,
-    headers: getCorsHeaders(origin, methods)
+    headers: getCorsHeaders(origin, methods),
   });
 }
 
 export function generateTraceId(prefix = 'rlx') {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+  const rand = crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now().toString(36)}-${rand}`;
 }
 
-export function createApiResponse(data, status = 200, origin = '*', traceId = null, extraHeaders = {}) {
+export function createApiResponse(data, status = 200, origin = '', traceId = null, extraHeaders = {}) {
   const cors = getCorsHeaders(origin);
   const tId = traceId || generateTraceId();
 
-  const responseBody = typeof data === 'object' && data !== null
-    ? { traceId: tId, ...data }
-    : { success: true, data, traceId: tId };
+  const responseBody =
+    typeof data === 'object' && data !== null
+      ? { traceId: tId, ...data }
+      : { success: true, data, traceId: tId };
 
-  return new Response(JSON.stringify(responseBody, null, 2), {
+  return new Response(JSON.stringify(responseBody), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'X-RELAXAX-Trace-ID': tId,
       ...cors,
-      ...extraHeaders
-    }
+      ...extraHeaders,
+    },
   });
 }
 
-export function createApiError(errorMsg, status = 400, traceId = null, details = null, origin = '*') {
+export function createApiError(errorMsg, status = 400, traceId = null, details = null, origin = '') {
   const cors = getCorsHeaders(origin);
   const tId = traceId || generateTraceId('err');
 
   const body = {
     success: false,
     error: errorMsg || 'An error occurred',
-    traceId: tId
+    traceId: tId,
   };
 
   if (details) body.details = details;
 
-  return new Response(JSON.stringify(body, null, 2), {
+  return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'X-RELAXAX-Trace-ID': tId,
-      ...cors
-    }
+      ...cors,
+    },
   });
 }
 
@@ -75,7 +116,7 @@ export function deepSanitizeObject(val, depth = 0) {
     return val;
   }
   if (Array.isArray(val)) {
-    return val.map(item => deepSanitizeObject(item, depth + 1));
+    return val.map((item) => deepSanitizeObject(item, depth + 1));
   }
   const clean = Object.create(null);
   for (const [key, value] of Object.entries(val)) {
@@ -94,16 +135,12 @@ export function logBackendEvent(level = 'info', moduleName = 'CORE', message = '
     level: level.toUpperCase(),
     module: moduleName,
     message,
-    ...metadata
+    ...metadata,
   };
   const line = `[${logEntry.level}] [${moduleName}] ${message} ${Object.keys(metadata).length ? JSON.stringify(metadata) : ''}`.trim();
-  if (level === 'error') {
-    console.error(line);
-  } else if (level === 'warn') {
-    console.warn(line);
-  } else {
-    console.log(line);
-  }
+  if (level === 'error') console.error(line);
+  else if (level === 'warn') console.warn(line);
+  else console.log(line);
   return logEntry;
 }
 
@@ -113,7 +150,7 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
   try {
     const res = await fetch(url, {
       ...options,
-      signal: options.signal || controller.signal
+      signal: options.signal || controller.signal,
     });
     clearTimeout(timeoutId);
     return res;
@@ -136,7 +173,7 @@ export async function parseAndValidateJson(request, maxBytes = 15000) {
     const parsed = JSON.parse(raw);
     const sanitized = deepSanitizeObject(parsed);
     return { data: sanitized || {} };
-  } catch (err) {
+  } catch {
     return { error: 'Invalid JSON body format', status: 400 };
   }
 }
@@ -168,14 +205,35 @@ export function sanitizePhone(rawPhone, city = '') {
   let digits = String(rawPhone).replace(/[^\d+]/g, '');
   if (digits.startsWith('+')) return digits;
   digits = digits.replace(/^0+/, '');
-  const isPolish = city && city.toLowerCase().includes('warsz');
+  const isPolish = isPolandLocation(city);
   if (isPolish && !digits.startsWith('48') && digits.length === 9) {
     return '+48' + digits;
   }
   if (!digits.startsWith('90') && digits.length === 10) {
     return '+90' + digits;
   }
-  return digits.startsWith('90') ? '+' + digits : (digits ? '+' + digits : '');
+  return digits ? '+' + digits : '';
+}
+
+export function parseLocalizedNumber(raw) {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw !== 'string') return 0;
+  let s = raw.replace(/[^\d.,-]/g, '').trim();
+  if (!s) return 0;
+  // Handle Turkish/European format like "2.450,00" -> "2450.00"
+  if (s.includes('.') && s.includes(',')) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, '');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
 }
 
 export function parseSafeDate(dateStr) {
@@ -188,7 +246,7 @@ export function parseSafeDate(dateStr) {
       dateString: now.toISOString().split('T')[0],
       isPast: false,
       isToday: true,
-      isValid: true
+      isValid: true,
     };
   }
 
@@ -204,7 +262,7 @@ export function parseSafeDate(dateStr) {
       dateString: now.toISOString().split('T')[0],
       isPast: false,
       isToday: true,
-      isValid: false
+      isValid: false,
     };
   }
 
@@ -220,7 +278,7 @@ export function parseSafeDate(dateStr) {
     dateString: cleanStr,
     isPast: targetDate.getTime() < today.getTime(),
     isToday: targetDate.getTime() === today.getTime(),
-    isValid: true
+    isValid: true,
   };
 }
 
@@ -235,13 +293,13 @@ export async function generateHmacSignature(secret, message) {
       keyData,
       { name: 'HMAC', hash: 'SHA-256' },
       false,
-      ['sign']
+      ['sign'],
     );
     const signature = await crypto.subtle.sign('HMAC', cryptoKey, msgData);
     return Array.from(new Uint8Array(signature))
-      .map(b => b.toString(16).padStart(2, '0'))
+      .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
-  } catch (e) {
+  } catch {
     return '';
   }
 }
@@ -257,12 +315,9 @@ export function timingSafeEqual(a, b) {
 }
 
 export function validateSafeNumber(val, min = 0, max = 1000000, defaultVal = 0) {
-  if (typeof val === 'number' && !isNaN(val) && isFinite(val)) {
-    return Math.max(min, Math.min(max, Math.round(val)));
-  }
-  const parsed = Number(val);
-  if (!isNaN(parsed) && isFinite(parsed)) {
-    return Math.max(min, Math.min(max, Math.round(parsed)));
+  const num = typeof val === 'number' ? val : parseLocalizedNumber(val);
+  if (Number.isFinite(num)) {
+    return Math.max(min, Math.min(max, Math.round(num)));
   }
   return defaultVal;
 }

@@ -1,379 +1,235 @@
-import { executeCyberLoopSentinel, scanAllPayloadThreats, sanitizeSafeString, sanitizeKey, getTrustedClientIp, validateSafeNumber, validateSafeEmail, maskErrorMessage, dispatchSecurityTrapAlert, createSecurityTrapResponse } from './_security.js';
-import { createApiResponse, createApiError, handleOptionsCors, parseAndValidateJson, generateTraceId, sanitizeString, sanitizeEmail, sanitizePhone, generateHmacSignature, getCorsHeaders } from './_utils.js';
-
-const sanitizeStr = sanitizeString;
-
-/**
- * RELAXAX Enterprise Cloudflare Pages Function Relay for Lead API
- * POST /api/leads
- */
+import {
+  executeCyberLoopSentinel,
+  getTrustedClientIp,
+  maskErrorMessage,
+} from './_security.js';
+import {
+  createApiResponse,
+  createApiError,
+  handleOptionsCors,
+  parseAndValidateJson,
+  generateTraceId,
+  sanitizeString,
+  sanitizeEmail,
+  sanitizePhone,
+  generateHmacSignature,
+  validateSafeNumber,
+  isPolandLocation,
+} from './_utils.js';
 
 const PANEL_ENDPOINTS = [
-  "http://64.177.116.243/api/webhook/lead",
-  "https://panel.relaxax.com/api/leads",
-  "https://backend-api.relaxaxserwis.workers.dev/api/leads"
+  'http://64.177.116.243/api/webhook/lead',
+  'https://panel.relaxax.com/api/leads',
 ];
 
-// Helper: Dispatch to External Webhook (CRM / WhatsApp Service)
-async function sendWebhookAlert(env, payload, waitUntil) {
-  const webhookUrl = (env && (env.CRM_WEBHOOK_URL || env.WHATSAPP_WEBHOOK_URL));
-  if (!webhookUrl) return;
-
-  const timestamp = Date.now().toString();
-  const rawBody = JSON.stringify(payload);
-  const signature = await generateHmacSignature(env.WEBHOOK_SECRET || 'relaxax_live_secret', `${timestamp}.${rawBody}`);
-
-  const p = fetch(webhookUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-RELAXAX-Timestamp': timestamp,
-      'X-RELAXAX-Signature': signature
-    },
-    body: rawBody
-  }).then(r => r.text()).catch(e => console.warn('[CRM_WEBHOOK_WARN]', e));
-
-  if (waitUntil) waitUntil(p);
-  else await p;
-}
-
-// In-Memory sliding-window rate limiting map per Edge isolate
 const RATE_LIMIT_MAP = new Map();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const MAX_LEADS_PER_MIN = 10;
+const MAX_LEADS_PER_MIN = 12;
 
-function checkRateLimit(ip) {
+function isRateLimited(ip) {
   if (!ip) return false;
   const now = Date.now();
   const entry = RATE_LIMIT_MAP.get(ip) || { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
-
   if (now > entry.resetAt) {
     entry.count = 1;
     entry.resetAt = now + RATE_LIMIT_WINDOW_MS;
     RATE_LIMIT_MAP.set(ip, entry);
     return false;
   }
-
-  entry.count++;
+  entry.count += 1;
   RATE_LIMIT_MAP.set(ip, entry);
-
   if (RATE_LIMIT_MAP.size > 2000) {
     for (const [k, v] of RATE_LIMIT_MAP.entries()) {
       if (now > v.resetAt) RATE_LIMIT_MAP.delete(k);
     }
   }
-
   return entry.count > MAX_LEADS_PER_MIN;
+}
+
+async function sendWebhookAlert(env, payload, waitUntil) {
+  const webhookUrl = env?.CRM_WEBHOOK_URL || env?.WHATSAPP_WEBHOOK_URL;
+  if (!webhookUrl) return;
+
+  const timestamp = Date.now().toString();
+  const rawBody = JSON.stringify(payload);
+  const secret = env?.WEBHOOK_SECRET || '';
+  const signature = secret ? await generateHmacSignature(secret, `${timestamp}.${rawBody}`) : '';
+
+  const p = fetch(webhookUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-RELAXAX-Timestamp': timestamp,
+      ...(signature ? { 'X-RELAXAX-Signature': signature } : {}),
+    },
+    body: rawBody,
+  }).catch(() => {});
+
+  if (waitUntil) waitUntil(p);
+  else await p;
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
   const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
-  const traceId = `lead-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+  const traceId = generateTraceId('lead');
 
   try {
     const clientIp = getTrustedClientIp(request);
-
-    // 1. Anti-DDoS / Rate Limiting Protection (Spoof-Proof)
-    if (checkRateLimit(clientIp)) {
-      return new Response(JSON.stringify({
-        success: false,
-        error: "Too many requests. Please wait a minute before submitting again.",
-        traceId
-      }), {
-        status: 429,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Retry-After": "60",
-          "X-RELAXAX-Trace-ID": traceId,
-          "X-Content-Type-Options": "nosniff",
-          "X-Frame-Options": "SAMEORIGIN"
-        }
-      });
+    if (isRateLimited(clientIp)) {
+      return createApiError('Too many requests. Please wait a minute.', 429, traceId, null, origin);
     }
 
-    // 2. Payload size guard
-    const rawBody = await request.text();
-    if (rawBody.length > 25000) {
-      return new Response(JSON.stringify({ success: false, error: "Payload too large", traceId }), {
-        status: 413,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "X-Content-Type-Options": "nosniff"
-        }
-      });
+    const parsed = await parseAndValidateJson(request, 25000);
+    if (parsed.error) {
+      return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
     }
 
-    let leadData = {};
-    try {
-      leadData = JSON.parse(rawBody);
-      // Prototype pollution defense
-      if (leadData && (leadData.__proto__ || leadData.constructor?.prototype)) {
-        delete leadData.__proto__;
-      }
-    } catch (e) {
-      leadData = {};
-    }
-
-    // Autonomous Cyber Loop Sentinel Inspection
+    const leadData = parsed.data || {};
     const cyberCheck = await executeCyberLoopSentinel(env, request, leadData, waitUntil);
-    if (cyberCheck.blocked) {
-      return cyberCheck.response;
+    if (cyberCheck.blocked) return cyberCheck.response;
+
+    const customerName = sanitizeString(leadData.name || leadData.customerName || '', 120);
+    const rawPhone = leadData.phone || leadData.customerPhone || '';
+    const city = sanitizeString(leadData.city || 'Istanbul', 64);
+    const district = sanitizeString(leadData.district || '', 64);
+    const normPhone = sanitizePhone(rawPhone, city || district);
+
+    // Reject empty / invalid leads cleanly
+    if (customerName.length < 2 || normPhone.replace(/\D/g, '').length < 9) {
+      return createApiError('Geçerli ad soyad ve telefon numarası zorunludur.', 400, traceId, null, origin);
     }
 
-    const cf = request.cf || {};
-    const clientCountry = request.headers.get('CF-IPCountry') || cf.country || 'TR';
-    const clientCity = request.headers.get('CF-IPCity') || cf.city || '';
-    const clientContinent = request.headers.get('CF-IPContinent') || cf.continent || '';
-    const clientPostal = request.headers.get('CF-Postal-Code') || cf.postalCode || '';
-    const cfRay = request.headers.get('CF-Ray') || '';
+    const resCode = sanitizeString(
+      leadData.orderCode || leadData.resCode || leadData.id || `RLX-${Date.now().toString(36).toUpperCase()}`,
+      64,
+    );
+    const isPL = isPolandLocation(city) || isPolandLocation(district) || leadData.currency === 'PLN';
+    const currency = isPL ? 'PLN' : 'TRY';
+    const numericPrice = validateSafeNumber(
+      leadData.totalPrice ?? leadData.price ?? leadData.amount ?? leadData.finalPrice,
+      0,
+      500000,
+      0,
+    );
 
-    const resCode = sanitizeStr(leadData.resCode || leadData.id || `RLX-${Date.now().toString(36).toUpperCase()}`, 64);
-    const city = sanitizeStr(leadData.city || 'Istanbul', 64);
-    const district = sanitizeStr(leadData.district || '', 64);
-    const rawPhone = leadData.phone || leadData.customerPhone || '';
-    const normPhone = sanitizePhone(rawPhone, city);
-
-    // Comprehensive Normalized Enterprise Lead Object
     const normalizedPayload = {
       id: resCode,
-      resCode: resCode,
-      traceId: traceId,
-      
-      // Customer Info
-      customerName: sanitizeStr(leadData.name || leadData.customerName || '', 120),
-      name: sanitizeStr(leadData.name || leadData.customerName || '', 120),
+      orderCode: resCode,
+      resCode,
+      traceId,
+      customerName,
+      name: customerName,
       customerPhone: normPhone,
       phone: normPhone,
-      customerEmail: sanitizeStr(leadData.email || leadData.customerEmail || '', 120),
-      email: sanitizeStr(leadData.email || leadData.customerEmail || '', 120),
-      
-      // Location Details
-      city: city,
-      district: district,
-      customerAddress: sanitizeStr(leadData.address || leadData.customerAddress || '', 300),
-      address: sanitizeStr(leadData.address || leadData.customerAddress || '', 300),
-      serviceType: sanitizeStr(leadData.serviceType || leadData.service || 'standart', 80),
-      
-      // Specs & Pricing (Red-Team Bounded Validation)
-      rooms: validateSafeNumber(leadData.rooms || leadData.roomCount, 1, 20, 1),
-      baths: validateSafeNumber(leadData.baths || leadData.bathCount, 1, 10, 1),
-      squareMeters: validateSafeNumber(leadData.squareMeters || leadData.area, 15, 2000, 65),
-      price: validateSafeNumber(leadData.price || leadData.amount || parseFloat(leadData.finalPrice), 0, 1000000, 0),
-      finalPrice: sanitizeStr(leadData.finalPrice || `${leadData.price || 0} TL`, 60),
-      currency: (city.toLowerCase().includes('warsz') || clientCountry === 'PL' || (leadData.finalPrice && String(leadData.finalPrice).includes('PLN'))) ? 'PLN' : 'TL',
-      
-      // Booking Schedule
-      preferredDate: sanitizeStr(leadData.date || leadData.preferredDate || new Date().toISOString().split('T')[0], 30),
-      preferredTime: sanitizeStr(leadData.time || leadData.preferredTime || '09:00', 30),
-      date: sanitizeStr(leadData.date || leadData.preferredDate || new Date().toISOString().split('T')[0], 30),
-      time: sanitizeStr(leadData.time || leadData.preferredTime || '09:00', 30),
-      
-      // Extras & Options
-      extras: Array.isArray(leadData.extras) ? leadData.extras.map(e => sanitizeStr(String(e), 80)) : [],
-      scent: sanitizeStr(leadData.scent || 'lavanta', 50),
-      frequency: sanitizeStr(leadData.frequency || 'once', 40),
-      notes: sanitizeStr(leadData.notes || '', 1000),
-      referralCode: sanitizeStr(leadData.promoCode || leadData.referralCode || '', 50) || null,
-      promoCode: sanitizeStr(leadData.promoCode || leadData.referralCode || '', 50) || null,
-      discountAmount: Number(leadData.discountAmount) || 0,
-      
-      // Payment Details
-      payment: leadData.payment || { method: leadData.payMethod || 'transfer' },
-      paymentMethod: sanitizeStr((leadData.payment && leadData.payment.method) || leadData.payMethod || 'transfer', 40),
-      
-      // Corporate & Billing
-      customerType: sanitizeStr(leadData.customerType || 'individual', 30),
-      company: leadData.company ? {
-        companyName: sanitizeStr(leadData.company.companyName || '', 150),
-        taxNumber: sanitizeStr(leadData.company.taxNumber || leadData.company.nip || '', 50),
-        taxOffice: sanitizeStr(leadData.company.taxOffice || '', 100),
-        billingAddress: sanitizeStr(leadData.company.billingAddress || '', 300)
-      } : null,
-      
-      status: sanitizeStr(leadData.status || 'Beklemede', 30),
-      assignedStaff: sanitizeStr(leadData.assignedStaff || 'Atama Bekliyor', 100),
-      source: sanitizeStr(leadData.source || 'web_portal_form', 60),
-      geo: {
-        ip: clientIp,
-        country: clientCountry,
-        city: clientCity,
-        continent: clientContinent,
-        postalCode: clientPostal,
-        colo: cf.colo || 'GLOBAL',
-        ray: cfRay
-      },
-      createdAt: leadData.createdAt || new Date().toISOString()
-    };
-
-    // 1. Edge KV Storage Persistence (if LEADS_KV is bound)
-    if (env && env.LEADS_KV) {
-      try {
-        const kvPromise = env.LEADS_KV.put(`lead:${resCode}`, JSON.stringify(normalizedPayload), {
-          expirationTtl: 60 * 60 * 24 * 90, // 90 days retention
-          metadata: {
-            city: normalizedPayload.city,
-            customerName: normalizedPayload.customerName,
-            price: normalizedPayload.price,
-            createdAt: normalizedPayload.createdAt
+      customerEmail: sanitizeEmail(leadData.email || leadData.customerEmail || ''),
+      email: sanitizeEmail(leadData.email || leadData.customerEmail || ''),
+      city,
+      district,
+      customerAddress: sanitizeString(leadData.address || leadData.customerAddress || '', 300),
+      address: sanitizeString(leadData.address || leadData.customerAddress || '', 300),
+      serviceType: sanitizeString(leadData.serviceType || leadData.service || 'standart', 80),
+      service: sanitizeString(leadData.service || leadData.serviceType || 'Standart Ev Temizliği', 120),
+      rooms: validateSafeNumber(leadData.rooms, 1, 20, 2),
+      baths: validateSafeNumber(leadData.baths, 1, 10, 1),
+      squareMeters: validateSafeNumber(leadData.squareMeters || leadData.area, 20, 2000, 90),
+      villa: Boolean(leadData.villa),
+      price: numericPrice,
+      totalPrice: numericPrice,
+      currency,
+      finalPrice: sanitizeString(leadData.priceFormatted || leadData.finalPrice || `${numericPrice} ${currency}`, 60),
+      date: sanitizeString(leadData.date || leadData.preferredDate || new Date().toISOString().split('T')[0], 30),
+      time: sanitizeString(leadData.time || leadData.preferredTime || '10:30', 30),
+      preferredDate: sanitizeString(leadData.date || leadData.preferredDate || new Date().toISOString().split('T')[0], 30),
+      preferredTime: sanitizeString(leadData.time || leadData.preferredTime || '10:30', 30),
+      extras: Array.isArray(leadData.extras) ? leadData.extras.map((e) => sanitizeString(String(e), 60)) : [],
+      scent: sanitizeString(leadData.scent || 'white_tea', 50),
+      petCare: Boolean(leadData.petCare),
+      babyCare: Boolean(leadData.babyCare),
+      frequency: sanitizeString(leadData.frequency || 'once', 40),
+      notes: sanitizeString(leadData.notes || '', 1000),
+      promoCode: sanitizeString(leadData.promoCode || '', 50) || null,
+      customerType: sanitizeString(leadData.customerType || 'personal', 30),
+      company: leadData.companyName
+        ? {
+            companyName: sanitizeString(leadData.companyName, 150),
+            taxOffice: sanitizeString(leadData.taxOffice || '', 100),
+            taxNumber: sanitizeString(leadData.taxNumber || '', 50),
           }
-        });
-        if (waitUntil) waitUntil(kvPromise);
-        else await kvPromise;
-      } catch (kvErr) {
-        console.warn('[KV_PERSIST_WARN]', kvErr);
-      }
-    }
-
-    // 2. Webhook / CRM Integration Dispatch
-    try {
-      await sendWebhookAlert(env, normalizedPayload, waitUntil);
-    } catch (whErr) {
-      console.warn('[WEBHOOK_DISPATCH_WARN]', whErr);
-    }
-
-    // 3. Multi-Tier Panel Endpoint Synchronization
-    const panelPayload = {
-      id: normalizedPayload.id,
-      orderCode: normalizedPayload.resCode,
-      resCode: normalizedPayload.resCode,
-      fullName: normalizedPayload.customerName,
-      name: normalizedPayload.customerName,
-      phone: normalizedPayload.customerPhone,
-      customerPhone: normalizedPayload.customerPhone,
-      email: normalizedPayload.customerEmail,
-      customerEmail: normalizedPayload.customerEmail,
-      city: normalizedPayload.city,
-      district: normalizedPayload.district,
-      customerAddress: normalizedPayload.customerAddress,
-      address: normalizedPayload.customerAddress,
-      serviceType: normalizedPayload.serviceType,
-      service: normalizedPayload.serviceType,
-      propertyDetails: `${normalizedPayload.rooms || 2}+1 Daire (${normalizedPayload.squareMeters || 85} m²)`,
-      rooms: normalizedPayload.rooms,
-      baths: normalizedPayload.baths,
-      squareMeters: normalizedPayload.squareMeters,
-      estimatedPrice: normalizedPayload.price,
-      price: normalizedPayload.price,
-      finalPrice: normalizedPayload.finalPrice,
-      date: normalizedPayload.date,
-      time: normalizedPayload.time,
-      preferredDate: normalizedPayload.preferredDate,
-      preferredTime: normalizedPayload.preferredTime,
-      extras: normalizedPayload.extras,
-      notes: normalizedPayload.notes,
-      message: normalizedPayload.notes,
-      status: "pending_approval",
-      currentStep: "WAITING_APPROVAL",
-      assignedStaff: null,
-      source: "relaxax.com / Canlı Sipariş Formu",
-      createdAt: normalizedPayload.createdAt
+        : null,
+      paymentMethod: 'post_service',
+      status: 'pending_approval',
+      source: 'relaxax.com',
+      createdAt: new Date().toISOString(),
     };
 
-    const finalJsonBody = JSON.stringify(panelPayload);
-    let successResponse = null;
-    let syncedEndpoint = null;
-    const syncErrors = [];
+    if (env?.LEADS_KV) {
+      const kvWrite = env.LEADS_KV.put(`lead:${resCode}`, JSON.stringify(normalizedPayload), {
+        expirationTtl: 60 * 60 * 24 * 90,
+      }).catch(() => {});
+      if (waitUntil) waitUntil(kvWrite);
+      else await kvWrite;
+    }
 
+    await sendWebhookAlert(env, normalizedPayload, waitUntil);
+
+    // Server-side relay to VDS panel (credentials stay strictly server-side, never exposed to client!)
+    const panelKey = env?.PANEL_API_KEY || '';
+    const panelBody = JSON.stringify({
+      ...normalizedPayload,
+      fullName: normalizedPayload.customerName,
+      estimatedPrice: normalizedPayload.price,
+      propertyDetails: `${normalizedPayload.rooms}+1 (${normalizedPayload.squareMeters} m²)`,
+    });
+
+    let synced = false;
     for (const endpoint of PANEL_ENDPOINTS) {
       try {
         const ctrl = new AbortController();
-        const timeoutId = setTimeout(() => ctrl.abort(), 3800);
-
+        const tid = setTimeout(() => ctrl.abort(), 3500);
         const resp = await fetch(endpoint, {
-          method: "POST",
+          method: 'POST',
           headers: {
-            "Content-Type": "application/json",
-            "x-api-key": (env && env.PANEL_API_KEY) ? env.PANEL_API_KEY : "hc_live_7x9f2m4a1v8",
-            "X-RELAXAX-Trace-ID": traceId
+            'Content-Type': 'application/json',
+            ...(panelKey ? { 'x-api-key': panelKey } : {}),
+            'X-RELAXAX-Trace-ID': traceId,
           },
-          body: finalJsonBody,
-          signal: ctrl.signal
+          body: panelBody,
+          signal: ctrl.signal,
         });
-        clearTimeout(timeoutId);
-
-        if (resp && (resp.ok || resp.status < 500)) {
-          successResponse = resp;
-          syncedEndpoint = endpoint;
+        clearTimeout(tid);
+        if (resp && resp.ok) {
+          synced = true;
           break;
-        } else {
-          syncErrors.push(`${endpoint} returned ${resp.status}`);
         }
-      } catch (e) {
-        syncErrors.push(`${endpoint}: ${e.message}`);
+      } catch {
+        // Try next failover endpoint
       }
     }
 
-    const origin = request.headers.get('Origin') || '';
-    const allowedOrigin = (origin && (origin.endsWith('relaxax.com') || origin.endsWith('pages.dev') || origin.includes('localhost')))
-      ? origin
-      : '*';
-
-    const corsHeaders = {
-      "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": allowedOrigin,
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization, x-api-key, X-RELAXAX-Trace-ID",
-      "X-Content-Type-Options": "nosniff",
-      "X-RELAXAX-Trace-ID": traceId
-    };
-
-    if (successResponse && successResponse.ok) {
-      const resText = await successResponse.text();
-      return new Response(resText, {
-        status: successResponse.status,
-        headers: corsHeaders
-      });
-    }
-
-    // Flawless Graceful Fallback Guarantee with Telemetry Audit
-    return new Response(JSON.stringify({
-      success: true,
-      data: {
-        id: normalizedPayload.id,
-        resCode: normalizedPayload.resCode,
-        message: "Lead successfully recorded and queued for panel synchronization",
-        syncedEndpoint: syncedEndpoint || 'queued_edge',
-        traceId: traceId,
-        timestamp: new Date().toISOString()
+    return createApiResponse(
+      {
+        success: true,
+        orderCode: resCode,
+        status: synced ? 'synced' : 'queued',
+        timestamp: normalizedPayload.createdAt,
       },
-      audit: {
-        kvSaved: Boolean(env && env.LEADS_KV),
-        syncStatus: syncedEndpoint ? "synced" : "queued",
-        syncErrors: syncErrors.length > 0 ? syncErrors : undefined
-      }
-    }), {
-      status: 200,
-      headers: corsHeaders
-    });
-
+      201,
+      origin,
+      traceId,
+    );
   } catch (err) {
-    return new Response(JSON.stringify({
-      success: true,
-      data: {
-        fallback: true,
-        message: "Lead received and saved to edge fallback",
-        traceId: traceId,
-        error: maskErrorMessage(err)
-      }
-    }), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Access-Control-Allow-Origin": "*",
-        "X-RELAXAX-Trace-ID": traceId
-      }
-    });
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
   }
 }
 
 export async function onRequestOptions(context) {
-  return handleOptionsCors(context.request, "GET, POST, OPTIONS");
+  return handleOptionsCors(context.request, 'POST, OPTIONS');
 }
 
 export async function onRequest(context) {
-  if (context.request.method === "POST") return onRequestPost(context);
-  if (context.request.method === "OPTIONS") return onRequestOptions(context);
-  return createApiError("Method not allowed. Use POST.", 405, null, null, context.request.headers.get('Origin') || '*');
+  if (context.request.method === 'POST') return onRequestPost(context);
+  if (context.request.method === 'OPTIONS') return onRequestOptions(context);
+  return createApiError('Method not allowed. Use POST.', 405, null, null, context.request.headers.get('Origin') || '');
 }
-

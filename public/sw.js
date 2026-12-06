@@ -1,145 +1,76 @@
-/**
- * RELAXAX Enterprise Offline PWA Service Worker
- * Stale-While-Revalidate & Cache First Asset Caching Engine
- */
-
-const CACHE_NAME = 'relaxax-pwa-v3.3.0-royal-banners-v3';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
+const CACHE_NAME = 'relaxax-pwa-v4.1.0';
+const PRECACHE_ASSETS = [
   '/offline.html',
   '/favicon.svg',
-  '/site.webmanifest',
-  '/images/banner_turkey_royal.png?v=royal_v3',
-  '/images/banner_poland_royal.png?v=royal_v3'
+  '/favicon-96.png',
+  '/images/logo-192.png',
+  '/images/logo-512.png',
+  '/videos/hero_walkthrough_poster.webp',
 ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .catch(() => {}),
   );
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
+  const { request } = event;
+  if (request.method !== 'GET') return;
 
-  // Skip caching for API endpoints
-  if (url.pathname.startsWith('/api/')) return;
+  const url = new URL(request.url);
 
-  // Network-First for HTML/Navigation to guarantee latest version
-  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
+  // Strictly ignore cross-origin requests (Google Fonts, CDNs, etc.)
+  if (url.origin !== self.location.origin) return;
+
+  // Never intercept API calls or video/range media (prevents Safari/Range scrubbing bugs!)
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/videos/') ||
+    /\.(mp4|webm|mov|m4v)$/i.test(url.pathname) ||
+    request.headers.has('range')
+  ) {
+    return;
+  }
+
+  // Navigation requests: Network-first with clean offline fallback
+  if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const copy = networkResponse.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
-          }
-          return networkResponse;
-        })
-        .catch(async () => {
-          const cached = await caches.match(event.request);
-          if (cached) return cached;
-          return caches.match('/offline.html');
-        })
+      fetch(request).catch(async () => {
+        const offline = await caches.match('/offline.html');
+        return offline || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+      }),
     );
     return;
   }
 
-  // Network-first or fresh for assets with query params
-  if (url.search) {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // Stale-while-revalidate for other static assets
+  // Static same-origin assets: Stale-while-revalidate (never resolves undefined)
   event.respondWith(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const cachedResponse = await cache.match(event.request);
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          cache.put(event.request, networkResponse.clone());
-        }
-        return networkResponse;
-      }).catch(() => cachedResponse);
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((resp) => {
+          if (resp && resp.status === 200 && resp.type === 'basic') {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return resp;
+        })
+        .catch(() => cached || new Response('', { status: 504 }));
 
-      return cachedResponse || fetchPromise;
-    })
+      return cached || networkFetch;
+    }),
   );
 });
-
-// ==========================================
-// 🔔 WEBPUSH & NOTIFICATION HANDLERS
-// ==========================================
-self.addEventListener('push', (event) => {
-  let data = {
-    title: 'RELAXAX Temizlik',
-    body: 'Siparişiniz veya bildiriminiz güncellendi.',
-    icon: '/favicon.svg',
-    badge: '/favicon.svg',
-    data: { url: '/' }
-  };
-
-  if (event.data) {
-    try {
-      data = { ...data, ...event.data.json() };
-    } catch (e) {
-      data.body = event.data.text();
-    }
-  }
-
-  const options = {
-    body: data.body,
-    icon: data.icon || '/favicon.svg',
-    badge: data.badge || '/favicon.svg',
-    vibrate: [100, 50, 100],
-    data: data.data || { url: '/' },
-    actions: [
-      { action: 'open', title: 'Görüntüle ➔' },
-      { action: 'close', title: 'Kapat' }
-    ]
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
-});
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  if (event.action === 'close') return;
-
-  const targetUrl = (event.notification.data && event.notification.data.url) ? event.notification.data.url : '/';
-
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          return client.focus();
-        }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
-      }
-    })
-  );
-});
-

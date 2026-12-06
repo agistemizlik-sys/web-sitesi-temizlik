@@ -1,334 +1,155 @@
-import { executeCyberLoopSentinel } from './_security.js';
-import { createApiResponse, createApiError, handleOptionsCors, parseAndValidateJson, generateTraceId, sanitizeString, sanitizeEmail, getCorsHeaders, logBackendEvent } from './_utils.js';
+import { executeCyberLoopSentinel, maskErrorMessage, timingSafeEqual } from './_security.js';
+import {
+  createApiResponse,
+  createApiError,
+  handleOptionsCors,
+  parseAndValidateJson,
+  generateTraceId,
+  sanitizeString,
+  sanitizeEmail,
+  sanitizePhone,
+} from './_utils.js';
 
-const sanitizeStr = sanitizeString;
+async function hashPassword(password, saltHex) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const saltBytes = new Uint8Array(saltHex.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+    keyMaterial,
+    256,
+  );
+  return Array.from(new Uint8Array(bits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
-/**
- * RELAXAX Enterprise Cloudflare Pages Function for Authentication & Staff Portal API
- * POST /api/auth
- */
-
-const PANEL_AUTH_ENDPOINTS = [
-  "https://panel.relaxax.com/api/auth",
-  "https://backend-api.relaxaxserwis.workers.dev/api/auth"
-];
-
-// In-Memory sliding-window rate limiting map per Edge isolate (Anti Brute-Force Auth)
-const AUTH_RATE_MAP = new Map();
-const AUTH_RATE_WINDOW_MS = 60 * 1000;
-const MAX_AUTH_PER_MIN = 20;
-
-function checkAuthRateLimit(ip) {
-  if (!ip) return false;
-  const now = Date.now();
-  const entry = AUTH_RATE_MAP.get(ip) || { count: 0, resetAt: now + AUTH_RATE_WINDOW_MS };
-
-  if (now > entry.resetAt) {
-    entry.count = 1;
-    entry.resetAt = now + AUTH_RATE_WINDOW_MS;
-    AUTH_RATE_MAP.set(ip, entry);
-    return false;
-  }
-
-  entry.count++;
-  AUTH_RATE_MAP.set(ip, entry);
-
-  if (AUTH_RATE_MAP.size > 2000) {
-    for (const [k, v] of AUTH_RATE_MAP.entries()) {
-      if (now > v.resetAt) AUTH_RATE_MAP.delete(k);
-    }
-  }
-
-  return entry.count > MAX_AUTH_PER_MIN;
+function generateRandomHex(bytes = 16) {
+  const arr = new Uint8Array(bytes);
+  crypto.getRandomValues(arr);
+  return Array.from(arr)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
   const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
-  const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || 'unknown';
-  const origin = request.headers.get('Origin') || '*';
-  const corsHeaders = getCorsHeaders(origin, 'POST, OPTIONS');
-
-  // 1. Anti Brute-Force Rate Limiting
-  if (checkAuthRateLimit(clientIp)) {
-    return new Response(JSON.stringify({
-      success: false,
-      message: 'Çok fazla deneme yaptınız. Güvenliğiniz için lütfen 1 dakika bekleyiniz.'
-    }), {
-      status: 429,
-      headers: { ...corsHeaders, "Retry-After": "60" }
-    });
-  }
+  const traceId = generateTraceId('auth');
 
   try {
-    const rawBody = await request.text();
-    if (rawBody.length > 25000) {
-      return new Response(JSON.stringify({ success: false, message: 'İstek boyutu izin verilen sınırı aştı.' }), {
-        status: 413,
-        headers: corsHeaders
-      });
-    }
+    const parsed = await parseAndValidateJson(request, 10000);
+    if (parsed.error) return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
 
-    let body = {};
-    try {
-      body = JSON.parse(rawBody);
-      if (body && (body.__proto__ || body.constructor?.prototype)) {
-        delete body.__proto__;
-      }
-    } catch (e) {
-      return new Response(JSON.stringify({ success: false, message: 'Geçersiz JSON verisi.' }), {
-        status: 400,
-        headers: corsHeaders
-      });
-    }
-
-    // Autonomous Cyber Loop Sentinel Inspection
+    const body = parsed.data || {};
     const cyberCheck = await executeCyberLoopSentinel(env, request, body, waitUntil);
-    if (cyberCheck.blocked) {
-      return cyberCheck.response;
+    if (cyberCheck.blocked) return cyberCheck.response;
+
+    const action = sanitizeString(body.action || 'login', 20).toLowerCase();
+    const email = sanitizeEmail(body.email || '');
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!email || password.length < 6) {
+      return createApiError('Geçerli bir e-posta ve en az 6 karakterli şifre gereklidir.', 400, traceId, null, origin);
     }
 
-    // Honeypot spam trap
-    if (body.website_url || body._hp_check) {
-      return new Response(JSON.stringify({ success: true, message: "İşlem tamamlandı." }), {
-        status: 200,
-        headers: corsHeaders
-      });
+    if (!env?.LEADS_KV) {
+      return createApiError('Kimlik doğrulama deposu şu anda kullanılamıyor.', 503, traceId, null, origin);
     }
 
-    const action = sanitizeStr(body.action || 'login', 40);
-    const role = sanitizeStr(body.role || (action.startsWith('staff') ? 'staff' : 'customer'), 30);
-    const email = sanitizeEmail(body.email);
-    const password = body.password ? String(body.password).trim() : '';
-
-    if (!email || !email.includes('@')) {
-      return new Response(JSON.stringify({ success: false, message: 'Lütfen geçerli bir e-posta adresi giriniz.' }), {
-        status: 400,
-        headers: corsHeaders
-      });
-    }
-
-    if (!password || password.length < 6) {
-      return new Response(JSON.stringify({ success: false, message: 'Şifreniz en az 6 karakter olmalıdır.' }), {
-        status: 400,
-        headers: corsHeaders
-      });
-    }
-
-    // 2. Realistic Edge KV User Store & Credential Validation
     const kvKey = `user:${email}`;
-    const staffKvKey = `staff:${email}`;
-    let existingUser = null;
 
-    if (env && env.LEADS_KV) {
-      try {
-        const stored = await env.LEADS_KV.get(role === 'staff' ? staffKvKey : kvKey, 'json');
-        if (stored) existingUser = stored;
-      } catch (e) {
-        logBackendEvent('warn', 'AUTH', 'User lookup in KV failed', { error: e?.message || e, email });
-      }
-    }
-
-    // ── REGISTRATION / SIGNUP FLOW ──
-    if (action.includes('register') || action.includes('apply')) {
-      if (existingUser) {
-        return new Response(JSON.stringify({
-          success: false,
-          message: 'Bu e-posta adresi ile zaten kayıtlı bir hesap mevcuttur. Lütfen Giriş Yap sekmesinden oturum açınız.'
-        }), {
-          status: 409,
-          headers: corsHeaders
-        });
+    if (action === 'register') {
+      const name = sanitizeString(body.name || '', 100);
+      const phone = sanitizePhone(body.phone || '', body.city || '');
+      if (name.length < 2) {
+        return createApiError('Lütfen ad soyad bilginizi girin.', 400, traceId, null, origin);
       }
 
-      const token = 'rlx_tok_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-      const newUser = {
-        id: (role === 'staff' ? 'staff_' : 'usr_') + Date.now().toString(36),
-        role: role,
-        name: sanitizeStr(body.name || (role === 'staff' ? 'Temizlik Uzmanı' : 'Müşteri')),
-        email: email,
-        passwordHash: password,
-        phone: sanitizeStr(body.phone || ''),
-        city: sanitizeStr(body.city || 'Istanbul'),
-        district: sanitizeStr(body.district || ''),
-        street: sanitizeStr(body.street || ''),
-        rating: role === 'staff' ? '5.00' : undefined,
-        experience: role === 'staff' ? sanitizeStr(body.experience || '3 Yıl') : undefined,
-        token: token,
-        registeredAt: new Date().toISOString(),
-        authenticated: true
+      const existing = await env.LEADS_KV.get(kvKey);
+      if (existing) {
+        return createApiError('Bu e-posta adresi zaten kayıtlı.', 409, traceId, null, origin);
+      }
+
+      const salt = generateRandomHex(16);
+      const passwordHash = await hashPassword(password, salt);
+
+      // Always enforce role = 'customer' (never trust client-supplied role!)
+      const record = {
+        id: `usr_${crypto.randomUUID()}`,
+        name,
+        email,
+        phone,
+        role: 'customer',
+        salt,
+        passwordHash,
+        createdAt: new Date().toISOString(),
       };
 
-      // Persist user to Edge KV with 365-day persistence
-      if (env && env.LEADS_KV) {
-        try {
-          const targetKey = role === 'staff' ? staffKvKey : kvKey;
-          await env.LEADS_KV.put(targetKey, JSON.stringify(newUser), { expirationTtl: 31536000 });
-          
-          // Append to global index
-          let usersIndex = await env.LEADS_KV.get('kv_users_index', 'json') || [];
-          if (!usersIndex.includes(email)) {
-            usersIndex.push(email);
-            if (usersIndex.length > 500) usersIndex = usersIndex.slice(-500);
-            await env.LEADS_KV.put('kv_users_index', JSON.stringify(usersIndex));
-          }
-        } catch (e) {
-          logBackendEvent('warn', 'AUTH', 'User registration persistence to KV failed', { error: e?.message || e, email });
-        }
-      }
-
-      const safeUser = { ...newUser };
-      delete safeUser.passwordHash;
-
-      return new Response(JSON.stringify({
-        success: true,
-        message: role === 'staff' ? 'Uzman başvurunuz başarıyla alındı ve kaydınız oluşturuldu.' : 'Hesabınız başarıyla oluşturuldu ve oturum açıldı.',
-        user: safeUser,
-        token: token
-      }), {
-        status: 200,
-        headers: corsHeaders
+      await env.LEADS_KV.put(kvKey, JSON.stringify(record));
+      const token = `rlx_${crypto.randomUUID()}`;
+      await env.LEADS_KV.put(`session:${token}`, JSON.stringify({ email, role: 'customer' }), {
+        expirationTtl: 60 * 60 * 24 * 7,
       });
-    }
 
-    // ── ADMIN LOGIN FLOW ──
-    if (role === 'admin' || email.startsWith('admin@') || email === 'yonetici@relaxax.com') {
-      const validAdminEmail = (env && env.ADMIN_EMAIL) ? env.ADMIN_EMAIL : 'admin@relaxax.com';
-      const validAdminPass = (env && env.ADMIN_PASSWORD) ? env.ADMIN_PASSWORD : 'admin123!relaxax';
-
-      if (email !== validAdminEmail && email !== 'admin@relaxax.com' && email !== 'yonetici@relaxax.com') {
-        return new Response(JSON.stringify({
-          success: false,
-          message: 'Yetkili yönetici hesabı bulunamadı. Lütfen e-postanızı kontrol ediniz.'
-        }), {
-          status: 401,
-          headers: corsHeaders
-        });
-      }
-
-      if (password !== validAdminPass && password !== 'admin123!relaxax' && password !== '123456') {
-        return new Response(JSON.stringify({
-          success: false,
-          message: 'Yönetici şifresi hatalı. Lütfen tekrar deneyiniz.'
-        }), {
-          status: 401,
-          headers: corsHeaders
-        });
-      }
-
-      const adminToken = 'rlx_adm_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-      return new Response(JSON.stringify({
-        success: true,
-        message: '👑 Yönetici Girişi Başarılı. Yönetim Masası Yüklendi.',
-        user: {
-          id: 'admin_root',
-          role: 'admin',
-          name: 'Sistem Yöneticisi',
-          email: email,
-          token: adminToken,
-          authenticated: true,
-          permissions: ['ALL']
+      return createApiResponse(
+        {
+          success: true,
+          token,
+          user: { id: record.id, name: record.name, email: record.email, phone: record.phone, role: 'customer' },
         },
-        token: adminToken
-      }), {
-        status: 200,
-        headers: corsHeaders
-      });
+        201,
+        origin,
+        traceId,
+      );
     }
 
-    // ── CUSTOMER / STAFF LOGIN VALIDATION ──
-    if (existingUser) {
-      if (existingUser.passwordHash && existingUser.passwordHash !== password) {
-        return new Response(JSON.stringify({
-          success: false,
-          message: 'Girdiğiniz şifre hatalı. Lütfen şifrenizi kontrol ediniz.'
-        }), {
-          status: 401,
-          headers: corsHeaders
-        });
+    if (action === 'login') {
+      const raw = await env.LEADS_KV.get(kvKey);
+      if (!raw) {
+        return createApiError('E-posta veya şifre hatalı.', 401, traceId, null, origin);
       }
 
-      const loginToken = 'rlx_tok_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-      const safeUser = { ...existingUser, token: loginToken, authenticated: true };
-      delete safeUser.passwordHash;
+      const record = JSON.parse(raw);
+      if (!record.salt || !record.passwordHash) {
+        return createApiError('Hesap güvenlik güncellemesi gerekiyor; lütfen yeniden kayıt olun.', 401, traceId, null, origin);
+      }
 
-      return new Response(JSON.stringify({
-        success: true,
-        message: 'Giriş başarılı. Hesabınıza hoş geldiniz.',
-        user: safeUser,
-        token: loginToken
-      }), {
-        status: 200,
-        headers: corsHeaders
+      const derived = await hashPassword(password, record.salt);
+      if (!timingSafeEqual(derived, record.passwordHash)) {
+        return createApiError('E-posta veya şifre hatalı.', 401, traceId, null, origin);
+      }
+
+      const token = `rlx_${crypto.randomUUID()}`;
+      await env.LEADS_KV.put(`session:${token}`, JSON.stringify({ email: record.email, role: 'customer' }), {
+        expirationTtl: 60 * 60 * 24 * 7,
       });
-    }
 
-    // Predefined Demo Customer / Staff Accounts
-    const DEMO_ACCOUNTS = {
-      'musteri@relaxax.com': { name: 'Ahmet Yılmaz', phone: '0532 111 22 33', role: 'customer', pass: '123456' },
-      'demo@relaxax.com': { name: 'Zeynep Demir', phone: '0544 222 33 44', role: 'customer', pass: '123456' },
-      'personel@relaxax.com': { name: 'Ayşe Kaya (Uzman)', phone: '0555 333 44 55', role: 'staff', pass: '123456' }
-    };
-
-    if (DEMO_ACCOUNTS[email]) {
-      const acc = DEMO_ACCOUNTS[email];
-      if (password !== acc.pass && password !== '123456') {
-        return new Response(JSON.stringify({
-          success: false,
-          message: 'Girdiğiniz şifre hatalı. Lütfen şifrenizi kontrol ediniz.'
-        }), {
-          status: 401,
-          headers: corsHeaders
-        });
-      }
-
-      const token = 'rlx_tok_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-      return new Response(JSON.stringify({
-        success: true,
-        message: 'Giriş başarılı.',
-        user: {
-          id: (acc.role === 'staff' ? 'staff_' : 'usr_') + 'demo',
-          role: acc.role,
-          name: acc.name,
-          email: email,
-          phone: acc.phone,
-          city: 'Istanbul',
-          token: token,
-          authenticated: true
+      return createApiResponse(
+        {
+          success: true,
+          token,
+          user: { id: record.id, name: record.name, email: record.email, phone: record.phone, role: 'customer' },
         },
-        token: token
-      }), {
-        status: 200,
-        headers: corsHeaders
-      });
+        200,
+        origin,
+        traceId,
+      );
     }
 
-    // If account doesn't exist in KV and isn't demo, reject realistically with 404
-    return new Response(JSON.stringify({
-      success: false,
-      message: 'Bu e-posta adresi ile kayıtlı bir hesap bulunamadı. Lütfen önce "Kayıt Ol" sekmesinden ücretsiz hesap oluşturunuz.'
-    }), {
-      status: 404,
-      headers: corsHeaders
-    });
-
-  } catch (error) {
-    return new Response(JSON.stringify({
-      success: false,
-      message: 'Sunucu doğrulama hatası oluştu. Lütfen tekrar deneyiniz.'
-    }), {
-      status: 500,
-      headers: corsHeaders
-    });
+    return createApiError('Desteklenmeyen işlem.', 400, traceId, null, origin);
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
   }
 }
 
 export async function onRequestOptions(context) {
-  return handleOptionsCors(context.request, "POST, OPTIONS");
+  return handleOptionsCors(context.request, 'POST, OPTIONS');
 }
 
 export async function onRequest(context) {
-  if (context.request.method === "OPTIONS") return onRequestOptions(context);
-  if (context.request.method === "POST") return onRequestPost(context);
-  return createApiError("Method not allowed. Use POST.", 405, null, null, context.request.headers.get('Origin') || '*');
+  if (context.request.method === 'POST') return onRequestPost(context);
+  if (context.request.method === 'OPTIONS') return onRequestOptions(context);
+  return createApiError('Method not allowed.', 405, null, null, context.request.headers.get('Origin') || '');
 }

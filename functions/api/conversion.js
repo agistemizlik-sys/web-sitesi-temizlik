@@ -15,7 +15,7 @@
  * Değişkenler tanımlı değilse uç sessizce 202 döner (site davranışı değişmez).
  */
 
-import { deepSanitizeObject } from './_utils.js';
+import { deepSanitizeObject, getCorsHeaders, handleOptionsCors } from './_utils.js';
 
 const ALLOWED_EVENTS = new Set([
   'generate_lead',
@@ -171,7 +171,7 @@ export async function onRequestPost(context) {
   }
   if (!payload.event_id) payload.event_id = crypto.randomUUID();
 
-  const waitUntil = context.waitUntil.bind(context);
+  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : (p) => p;
   try {
     await sendToMeta(env, payload, request, waitUntil);
     sendToGa4(env, payload, waitUntil);
@@ -180,42 +180,31 @@ export async function onRequestPost(context) {
   }
 
   const origin = request.headers.get('Origin') || '';
-  const allowedOrigin = (origin && (origin.endsWith('relaxax.com') || origin.endsWith('pages.dev'))) ? origin : 'https://relaxax.com';
+  const cors = getCorsHeaders(origin, 'POST, OPTIONS');
 
-  // sendBeacon yanıtı okumaz; hızlı 202 → INP/main-thread maliyeti sıfır
   return new Response(JSON.stringify({ ok: true }), {
     status: 202,
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
-      'Access-Control-Allow-Origin': allowedOrigin
+      ...cors,
     },
   });
 }
 
 export function onRequestOptions(context) {
-  const origin = (context && context.request) ? context.request.headers.get('Origin') : '';
-  const allowedOrigin = (origin && (origin.endsWith('relaxax.com') || origin.endsWith('pages.dev') || origin.includes('localhost'))) ? origin : 'https://relaxax.com';
-
-  return new Response(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': allowedOrigin,
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Access-Control-Max-Age': '86400',
-    },
-  });
+  return handleOptionsCors(context.request, 'POST, OPTIONS');
 }
 
 export async function onRequest(context) {
   if (context.request.method === 'POST') return onRequestPost(context);
   if (context.request.method === 'OPTIONS') return onRequestOptions(context);
+  const origin = context.request.headers.get('Origin') || '';
   return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), {
     status: 405,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*'
-    }
+      ...getCorsHeaders(origin, 'POST, OPTIONS'),
+    },
   });
 }
