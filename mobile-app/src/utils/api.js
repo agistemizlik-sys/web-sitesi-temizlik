@@ -248,54 +248,6 @@ export async function submitVipInquiry(payload) {
   }
 }
 
-export async function authenticateUser(action, payload) {
-  try {
-    const res = await fetch(`${API_ORIGIN}/api/auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ...payload }),
-    });
-    const data = await res.json().catch(() => null);
-    if (res.ok && data?.success) {
-      return { ok: true, user: data.user || payload, token: data.token || '' };
-    }
-    return { ok: false, error: data?.error || null };
-  } catch {
-    return { ok: false, offline: true };
-  }
-}
-
-export const VOICE_RESPONSES = {
-  tr: {
-    welcome: 'Merhaba! Fiyatlar, 48 nokta hijyen protokolü, şehirlerimiz veya indirim kodları hakkında soru sorabilirsiniz.',
-    prices: 'Standart temizlik Türkiye’de ₺1.850, Varşova’da 219 zł’den başlar. HEPA-14 süpürge ve tüm organik malzemeler ücretsiz dahildir.',
-    promo: 'İlk randevunuzda HOSGELDIN (₺250 / 35 zł) veya RELAX10 (%10) kodunu hesaplayıcıya otomatik uyguladım!',
-    cities: 'Türkiye’de 9 şehirde (İstanbul, Ankara, İzmir, Antalya, Bursa, Kocaeli, Sakarya, Balıkesir, Samsun) ve Polonya’da Varşova’da aktifiz.',
-    payment: 'Ön ödeme veya kredi kartı gerekmez. Ödemeyi temizlik bittikten ve evinizi onayladıktan sonra nakit ya da havale ile yaparsınız.',
-  },
-  en: {
-    welcome: 'Hello! Ask me about pricing, our 48-point hygiene protocol, active cities, or promo codes.',
-    prices: 'Standard care starts at ₺1,850 in Turkey and 219 zł in Warsaw. HEPA-14 vacuums and botanical supplies are included free.',
-    promo: 'Applied RELAX10 (10% off) to your calculator summary! You can also use HOSGELDIN.',
-    cities: 'We operate across 9 major cities in Turkey plus Warsaw, Poland.',
-    payment: 'No prepayment or credit card required. Pay via cash or bank transfer only after inspecting the finished clean.',
-  },
-  pl: {
-    welcome: 'Cześć! Zapytaj o ceny, protokół 48 punktów, dzielnice Warszawy lub kody rabatowe.',
-    prices: 'Sprzątanie standardowe w Warszawie zaczyna się od 219 zł. Odkurzacz HEPA-14 i środki są w cenie.',
-    promo: 'Zastosowano kod WARSZAWA15 (-15%) w kalkulatorze! Dostępny jest również RELAX10 (-10%).',
-    cities: 'Działamy w całej Warszawie (16 dzielnic) oraz w 9 miastach Turcji.',
-    payment: 'Bez przedpłaty i karty. Płatność gotówką lub przelewem następuje dopiero po odbiorze.',
-  },
-  de: {
-    welcome: 'Hallo! Fragen Sie nach Preisen, dem 48-Punkte-Protokoll, Städten oder Gutscheincodes.',
-    prices: 'Standardreinigung startet ab ₺1.850 bzw. 219 zł — inklusive HEPA-14 und pflanzlicher Mittel.',
-    promo: 'Der Gutscheincode RELAX10 (-10 %) wurde im Rechner für Sie aktiviert!',
-    cities: 'Wir sind in 9 Städten der Türkei sowie in Warschau aktiv.',
-    payment: 'Keine Vorkasse oder Kreditkarte nötig — Zahlung erst nach erfolgreicher Abnahme.',
-  },
-};
-
 export const LEGAL_DOCS = {
   tr: {
     title: 'Yasal Bilgilendirme',

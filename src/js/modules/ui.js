@@ -189,11 +189,6 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
     }
   });
 
-  document.getElementById('drawerAuthBtn')?.addEventListener('click', () => {
-    setDrawerOpen(false);
-    openModal('authModal');
-  });
-
   // Language switcher dropdown & mobile chips
   const closeLangMenu = () => {
     if (langMenu) langMenu.hidden = true;
@@ -283,11 +278,6 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
 
   document.getElementById('printCertBtn')?.addEventListener('click', () => {
     window.print();
-  });
-
-  // Open Auth button in desktop header
-  document.getElementById('openAuthBtn')?.addEventListener('click', () => {
-    openModal('authModal');
   });
 
   return {

@@ -1,18 +1,16 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { ChevronDown, Menu, X, User } from 'lucide-react-native';
+import { ChevronDown, Menu, X } from 'lucide-react-native';
 import { COLORS, FONTS, RADII } from '../theme';
 import BrandMark from './BrandMark';
 
 export default function AppHeader({
   lang,
   dict,
-  user,
   drawerOpen,
   darkMode = false,
   onPressBrand,
   onPressLang,
-  onPressAccount,
   onToggleDrawer,
 }) {
   const bg = darkMode ? 'rgba(7, 11, 20, 0.94)' : 'rgba(247, 244, 238, 0.94)';
@@ -22,8 +20,6 @@ export default function AppHeader({
   const subPillBorder = darkMode ? 'rgba(251, 191, 36, 0.34)' : COLORS.line2;
   const menuBg = darkMode ? COLORS.calcGold : COLORS.ink;
   const menuText = darkMode ? COLORS.calcBg : COLORS.bg;
-
-  const firstName = user?.name ? user.name.trim().split(' ')[0] : null;
 
   return (
     <View style={[styles.header, { backgroundColor: bg, borderBottomColor: border }]}>
@@ -42,19 +38,6 @@ export default function AppHeader({
         >
           <Text style={[styles.pillText, { color: ink }]}>{String(lang || 'tr').toUpperCase()}</Text>
           <ChevronDown size={13} color={darkMode ? COLORS.calcGold : COLORS.ink2} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.pillBtn, { backgroundColor: subPillBg, borderColor: subPillBorder }]}
-          onPress={onPressAccount}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel={dict.nav.account}
-        >
-          <User size={13} color={darkMode ? COLORS.calcGold : COLORS.gold} />
-          <Text style={[styles.accountText, { color: ink }]} numberOfLines={1}>
-            {firstName || dict.nav.account}
-          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -91,47 +74,41 @@ const styles = StyleSheet.create({
   },
   brandText: {
     fontFamily: FONTS.display,
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '700',
-    letterSpacing: 2.2,
+    letterSpacing: 2.3,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   pillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    height: 32,
+    gap: 5,
+    paddingHorizontal: 11,
+    height: 34,
     borderRadius: RADII.btn,
     borderWidth: 1,
   },
   pillText: {
     fontFamily: FONTS.mono,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-  },
-  accountText: {
-    fontFamily: FONTS.body,
     fontSize: 11.5,
-    fontWeight: '600',
-    maxWidth: 68,
+    fontWeight: '700',
+    letterSpacing: 0.9,
   },
   menuBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    height: 32,
+    paddingHorizontal: 12,
+    height: 34,
     borderRadius: RADII.btn,
   },
   menuText: {
     fontFamily: FONTS.mono,
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.1,
   },

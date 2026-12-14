@@ -10,8 +10,6 @@ import { escapeHTML, showToast, openModal, closeModal, initUiShell } from './js/
 import { initWalkthrough } from './js/modules/walkthrough.js';
 import { initConcierge } from './js/modules/concierge.js';
 import { initBooking } from './js/modules/booking.js';
-import { initAuth } from './js/modules/auth.js';
-import { initVoiceAssistant } from './js/modules/voice.js';
 
 const LANG_KEY = 'relaxax_language';
 
@@ -205,8 +203,6 @@ function bootstrap() {
   let walkthroughCtrl;
   let conciergeCtrl;
   let bookingCtrl = {};
-  let authCtrl;
-  let voiceCtrl;
 
   function syncCountryTabsUi() {
     document.querySelectorAll('[data-country-tab]').forEach((b) => {
@@ -236,8 +232,6 @@ function bootstrap() {
     walkthroughCtrl?.renderCopy();
     conciergeCtrl?.renderAll();
     bookingCtrl?.renderAll?.();
-    authCtrl?.renderProfile();
-    voiceCtrl?.syncCopy?.();
   }
 
   uiCtrl = initUiShell({
@@ -262,27 +256,6 @@ function bootstrap() {
     getDict: getCurrentDict,
     getLang,
     onTrackOrder: (code) => conciergeCtrl.trackOrderCode(code),
-    onOrderSaved: () => authCtrl?.renderProfile(),
-  });
-
-  authCtrl = initAuth({
-    getDict: getCurrentDict,
-    onUserChange: (user) => bookingCtrl.prefillUser(user),
-    onSelectAddress: (addr) => {
-      const addrEl = document.getElementById('custAddress');
-      if (addrEl) addrEl.value = addr;
-      closeModal('authModal');
-      document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
-    },
-    onTrackOrder: (code) => {
-      closeModal('authModal');
-      conciergeCtrl.trackOrderCode(code);
-    },
-  });
-
-  voiceCtrl = initVoiceAssistant({
-    getLang,
-    onApplyPromo: (code) => bookingCtrl.applyPromoCode?.(code),
   });
 
   // Wire delegated interactive picks
@@ -360,15 +333,12 @@ function bootstrap() {
     }
   });
 
-  // Handle URL deep links (?city=..., ?panel=login|register, ?action=booking)
+  // Handle URL deep links (?city=..., ?action=booking)
   const params = new URLSearchParams(window.location.search);
   if (params.get('city')) {
     bookingCtrl.selectCity(params.get('city'));
   }
-  const panelParam = (params.get('panel') || params.get('auth') || '').toLowerCase();
-  if (panelParam === 'login' || panelParam === 'register' || panelParam === 'profile') {
-    authCtrl.open(panelParam);
-  } else if (params.get('action') === 'booking') {
+  if (params.get('action') === 'booking') {
     document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -390,8 +360,8 @@ function bootstrap() {
     }
   });
 
-  // Service Worker registration
-  if ('serviceWorker' in navigator) {
+  // Service Worker registration (production only to avoid dev cache collisions)
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     });

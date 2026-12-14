@@ -12,26 +12,23 @@ import {
   Compass,
   Radio,
   Calculator,
-  User,
-  Sparkles,
+  MessageCircle,
 } from 'lucide-react-native';
 
 import { COLORS, FONTS, RADII, SHADOWS } from './src/theme';
 import { calculateQuote, formatMoney } from './src/data/pricing';
-import { getCityById } from './src/data/cities';
+import { buildWhatsAppUrl, getCityById } from './src/data/cities';
 import { getDict } from './src/data/translations';
 import {
   EXTRA_UI_COPY,
-  evaluatePromoCode,
   getDefaultDateISO,
+  openExternalUrl,
   storageGet,
-  storageRemove,
   storageSet,
 } from './src/utils/api';
 
 import AppHeader from './src/components/AppHeader';
 import {
-  AssistantModal,
   CertificateModal,
   DrawerModal,
   LanguageModal,
@@ -41,30 +38,22 @@ import {
 import ExploreScreen from './src/screens/ExploreScreen';
 import LiveTrackScreen from './src/screens/LiveTrackScreen';
 import CalculatorScreen from './src/screens/CalculatorScreen';
-import AccountScreen from './src/screens/AccountScreen';
 
 const STORAGE_KEYS = {
   lang: 'relaxax_mobile_lang',
-  user: 'relaxax_user_session_v2',
   orders: 'relaxax_orders',
-  addresses: 'relaxax_saved_addresses_v2',
 };
 
 function AppShell() {
   const insets = useSafeAreaInsets();
   const [lang, setLang] = useState(() => storageGet(STORAGE_KEYS.lang, 'tr') || 'tr');
-  const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'track' | 'calc' | 'account'
+  const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'track' | 'calc'
   const [exploreScrollTarget, setExploreScrollTarget] = useState(null);
   const [pendingTrackCode, setPendingTrackCode] = useState(null);
 
-  const [user, setUser] = useState(() => storageGet(STORAGE_KEYS.user, null));
   const [recentOrders, setRecentOrders] = useState(() => {
     const list = storageGet(STORAGE_KEYS.orders, []);
     return Array.isArray(list) ? list : [];
-  });
-  const [savedAddresses, setSavedAddresses] = useState(() => {
-    const raw = storageGet(STORAGE_KEYS.addresses, []);
-    return Array.isArray(raw) ? raw : [];
   });
 
   const [booking, setBooking] = useState(() => {
@@ -85,9 +74,9 @@ function AppShell() {
       district: initialCity.districts[0],
       date: getDefaultDateISO(),
       time: '10:30',
-      name: user?.name || '',
-      phone: user?.phone || '',
-      email: user?.email || '',
+      name: '',
+      phone: '',
+      email: '',
       address: '',
       notes: '',
       companyName: '',
@@ -98,13 +87,12 @@ function AppShell() {
     };
   });
 
-  // Modals state
+  // Modals state (No login modal, no voice assistant modal)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [certModalOpen, setCertModalOpen] = useState(false);
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [legalModalState, setLegalModalState] = useState({ open: false, tab: 'terms' });
-  const [assistantOpen, setAssistantOpen] = useState(false);
 
   // Toast state
   const [toast, setToast] = useState(null);
@@ -205,44 +193,16 @@ function AppShell() {
     });
   };
 
-  const handleLoginSuccess = (safeUser) => {
-    setUser(safeUser);
-    storageSet(STORAGE_KEYS.user, safeUser);
-    updateBooking({
-      name: booking.name || safeUser.name,
-      email: booking.email || safeUser.email,
-      phone: booking.phone || safeUser.phone,
-    });
-  };
-
-  const handleLogout = () => {
-    setUser(null);
-    storageRemove(STORAGE_KEYS.user);
-  };
-
-  const handleAddAddress = (addr) => {
-    setSavedAddresses((prev) => {
-      const next = [addr, ...prev.filter((a) => a !== addr)].slice(0, 10);
-      storageSet(STORAGE_KEYS.addresses, next);
-      return next;
-    });
-  };
-
-  const handleRemoveAddress = (idx) => {
-    setSavedAddresses((prev) => {
-      const next = prev.filter((_, i) => i !== idx);
-      storageSet(STORAGE_KEYS.addresses, next);
-      return next;
-    });
-  };
-
-  const handleApplyAssistantPromo = async (code) => {
-    const subtotal = quote.grossTotal - quote.frequencyDiscount;
-    const res = await evaluatePromoCode(code, currency, lang, subtotal);
-    if (res && res.valid) {
-      updateBooking({ promo: res });
-      showToast(`${res.code} — ${dict.booking.promoApplied}`, 'success');
-    }
+  const handleOpenLiveSupport = () => {
+    const greeting =
+      lang === 'pl'
+        ? 'Cześć RELAXAX, proszę o wsparcie na żywo.'
+        : lang === 'de'
+          ? 'Hallo RELAXAX, ich benötige Live-Support.'
+          : lang === 'en'
+            ? 'Hello RELAXAX, I would like live support.'
+            : 'Merhaba RELAXAX, canlı destek almak istiyorum.';
+    openExternalUrl(buildWhatsAppUrl(greeting));
   };
 
   const isDarkTab = activeTab === 'calc';
@@ -251,8 +211,7 @@ function AppShell() {
     langModalOpen ||
     certModalOpen ||
     vipModalOpen ||
-    legalModalState.open ||
-    assistantOpen;
+    legalModalState.open;
 
   return (
     <SafeAreaView
@@ -267,11 +226,10 @@ function AppShell() {
         backgroundColor={isDarkTab ? COLORS.calcBg : COLORS.bg}
       />
 
-      {/* TOP HEADER */}
+      {/* TOP HEADER (Clean: Brand + Language + MENÜ, no Login) */}
       <AppHeader
         lang={lang}
         dict={dict}
-        user={user}
         drawerOpen={drawerOpen}
         darkMode={isDarkTab}
         onPressBrand={() => {
@@ -279,7 +237,6 @@ function AppShell() {
           setExploreScrollTarget('top');
         }}
         onPressLang={() => setLangModalOpen(true)}
-        onPressAccount={() => setActiveTab('account')}
         onToggleDrawer={() => setDrawerOpen((o) => !o)}
       />
 
@@ -358,61 +315,27 @@ function AppShell() {
             onShowToast={showToast}
           />
         )}
-
-        {activeTab === 'account' && (
-          <AccountScreen
-            lang={lang}
-            dict={dict}
-            user={user}
-            recentOrders={recentOrders}
-            savedAddresses={savedAddresses}
-            onLoginSuccess={handleLoginSuccess}
-            onLogout={handleLogout}
-            onAddAddress={handleAddAddress}
-            onRemoveAddress={handleRemoveAddress}
-            onSelectAddress={(addr) => {
-              updateBooking({ address: addr });
-              setActiveTab('calc');
-            }}
-            onTrackOrder={(code) => {
-              setPendingTrackCode(code);
-              setActiveTab('track');
-            }}
-            onOpenLang={() => setLangModalOpen(true)}
-            onOpenVip={() => setVipModalOpen(true)}
-            onOpenCert={() => setCertModalOpen(true)}
-            onOpenLegal={(tab) => setLegalModalState({ open: true, tab })}
-            onShowToast={showToast}
-          />
-        )}
       </View>
 
-      {/* FLOATING ASSISTANT FAB (Hidden whenever any modal or drawer is open!) */}
+      {/* DIRECT LIVE SUPPORT FAB (Replaces Voice Assistant — Hidden while modals/drawer open) */}
       {!anyModalOpen && (
         <TouchableOpacity
           style={[
-            styles.fabBtn,
+            styles.supportFab,
             { bottom: 72 + Math.max(insets.bottom, 6) },
-            isDarkTab ? styles.fabDark : styles.fabLight,
           ]}
-          onPress={() => setAssistantOpen(true)}
+          onPress={handleOpenLiveSupport}
           activeOpacity={0.86}
           accessibilityRole="button"
-          accessibilityLabel={dict.contact.voiceFab}
+          accessibilityLabel={dict.contact.liveSupport}
         >
-          <Sparkles size={15} color={isDarkTab ? COLORS.calcBg : '#fde68a'} />
-          <Text
-            style={[
-              styles.fabText,
-              { color: isDarkTab ? COLORS.calcBg : COLORS.bg },
-            ]}
-          >
-            {dict.contact.voiceFab}
-          </Text>
+          <View style={styles.supportDot} />
+          <MessageCircle size={15} color="#ffffff" />
+          <Text style={styles.supportFabText}>{dict.contact.liveSupport}</Text>
         </TouchableOpacity>
       )}
 
-      {/* BOTTOM NAVIGATION BAR */}
+      {/* CLEAN 3-TAB BOTTOM NAVIGATION BAR (Keşfet · Canlı Takip · Hesapla) */}
       <View
         style={[
           styles.tabBar,
@@ -432,7 +355,6 @@ function AppShell() {
             Icon: Calculator,
             badge: formatMoney(quote.total, currency),
           },
-          { id: 'account', label: ui.tabAccount, Icon: User },
         ].map(({ id, label, Icon, badge }) => {
           const active = activeTab === id;
           const activeColor = isDarkTab ? COLORS.calcGold : COLORS.gold2;
@@ -447,7 +369,11 @@ function AppShell() {
               accessibilityState={{ selected: active }}
             >
               <View style={styles.tabIconWrap}>
-                <Icon size={19} color={active ? activeColor : idleColor} strokeWidth={active ? 2.3 : 1.8} />
+                <Icon
+                  size={19}
+                  color={active ? activeColor : idleColor}
+                  strokeWidth={active ? 2.3 : 1.8}
+                />
                 {badge && (
                   <View
                     style={[
@@ -528,14 +454,6 @@ function AppShell() {
         initialTab={legalModalState.tab}
         onClose={() => setLegalModalState((s) => ({ ...s, open: false }))}
       />
-
-      <AssistantModal
-        visible={assistantOpen}
-        lang={lang}
-        dict={dict}
-        onClose={() => setAssistantOpen(false)}
-        onApplyPromo={handleApplyAssistantPromo}
-      />
     </SafeAreaView>
   );
 }
@@ -590,33 +508,33 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  fabBtn: {
+  supportFab: {
     position: 'absolute',
     right: 14,
     zIndex: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    height: 40,
+    gap: 7,
+    paddingHorizontal: 14,
+    height: 42,
     borderRadius: RADII.pill,
+    backgroundColor: '#15803d',
+    borderWidth: 1,
+    borderColor: 'rgba(187, 247, 208, 0.4)',
     ...SHADOWS.card,
   },
-  fabLight: {
-    backgroundColor: COLORS.ink,
-    borderWidth: 1,
-    borderColor: COLORS.gold,
+  supportDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#bbf7d0',
   },
-  fabDark: {
-    backgroundColor: COLORS.calcGold,
-    borderWidth: 1,
-    borderColor: COLORS.calcGoldLight,
-  },
-  fabText: {
+  supportFabText: {
     fontFamily: FONTS.mono,
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
+    color: '#ffffff',
   },
 
   tabBar: {
@@ -640,8 +558,8 @@ const styles = StyleSheet.create({
   priceBadge: {
     position: 'absolute',
     top: -6,
-    left: 15,
-    paddingHorizontal: 5,
+    left: 16,
+    paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 6,
     minWidth: 44,
@@ -654,6 +572,6 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontFamily: FONTS.body,
-    fontSize: 11,
+    fontSize: 11.5,
   },
 });

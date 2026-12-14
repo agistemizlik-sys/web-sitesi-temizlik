@@ -180,18 +180,19 @@ export default function LiveTrackScreen({
             <Text style={styles.demoBtnText}>{dict.concierge.trackDemoBtn}</Text>
           </TouchableOpacity>
 
-          {recentOrders && recentOrders.length > 0 && (
-            <TouchableOpacity
-              style={styles.recentChip}
-              onPress={() => {
-                const c = recentOrders[0].orderCode;
-                setQueryCode(c);
-                handleLookup(c);
-              }}
-            >
-              <Text style={styles.recentChipText}>{recentOrders[0].orderCode}</Text>
-            </TouchableOpacity>
-          )}
+          {recentOrders &&
+            recentOrders.slice(0, 3).map((o) => (
+              <TouchableOpacity
+                key={o.orderCode}
+                style={styles.recentChip}
+                onPress={() => {
+                  setQueryCode(o.orderCode);
+                  handleLookup(o.orderCode);
+                }}
+              >
+                <Text style={styles.recentChipText}>{o.orderCode}</Text>
+              </TouchableOpacity>
+            ))}
         </View>
 
         {/* Track Result Box */}

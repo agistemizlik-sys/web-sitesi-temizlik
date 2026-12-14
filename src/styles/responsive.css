@@ -8,29 +8,11 @@
   .rx-console-tabs, .rx-freq-grid, .rx-slot-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rx-counters-grid { grid-template-columns: 1fr 1fr 1.35fr; }
   .rx-stepper--wide { grid-column: auto; }
-  .rx-voice-fab { padding: 0 18px; }
-  .rx-voice-fab__label { display: inline; }
+  .rx-support-fab { padding: 0 18px; }
 }
 
 @media (min-width: 960px) {
   .rx-nav { display: flex; }
-  .rx-hdr__account {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 44px;
-    padding: 0 12px;
-    background: rgba(255, 255, 255, 0.65);
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-btn);
-    font-family: var(--f-mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--ink);
-    cursor: pointer;
-  }
-  .rx-hdr__account:hover { border-color: var(--gold); color: var(--gold-2); }
   .rx-hdr__cta { display: inline-flex; min-height: 40px; padding: 0 16px; font-size: 11px; }
   .rx-burger { display: none; }
 

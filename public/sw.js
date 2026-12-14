@@ -1,4 +1,4 @@
-const CACHE_NAME = 'relaxax-pwa-v4.2.0';
+const CACHE_NAME = 'relaxax-pwa-v5.0.0';
 const PRECACHE_ASSETS = [
   '/offline.html',
   '/favicon.svg',
@@ -40,6 +40,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/videos/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@vite') ||
     /\.(mp4|webm|mov|m4v)$/i.test(url.pathname) ||
     request.headers.has('range')
   ) {

@@ -27,11 +27,6 @@
 .rx-modal__pane { display: flex; flex-direction: column; gap: 14px; }
 .rx-modal__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-.rx-profile-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; }
-.rx-profile-bar strong { display: block; }
-.rx-profile-list { display: flex; flex-direction: column; gap: 8px; }
-.rx-profile-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
-
 .rx-cert { padding: 20px; background: var(--surface-soft); border: 1px solid var(--gold-line); border-radius: 14px; display: flex; flex-direction: column; gap: 16px; }
 .rx-cert__top, .rx-cert__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--ink-3); }
 .rx-cert__lead { margin: 0; color: var(--ink-2); font-size: 14.5px; }

@@ -12,7 +12,6 @@ import {
   X,
   Check,
   ShieldCheck,
-  Sparkles,
   MessageCircle,
   Globe,
   Building2,
@@ -24,7 +23,6 @@ import { COMPANY, INSPECTION_ROOMS, buildWhatsAppUrl } from '../data/cities';
 import {
   LEGAL_DOCS,
   EXTRA_UI_COPY,
-  VOICE_RESPONSES,
   submitVipInquiry,
   openExternalUrl,
 } from '../utils/api';
@@ -147,6 +145,19 @@ export function DrawerModal({
                 <Text style={styles.outlineBtnText}>VIP</Text>
               </TouchableOpacity>
             </View>
+            <TouchableOpacity
+              style={styles.waBtn}
+              onPress={() => {
+                onClose();
+                openExternalUrl(
+                  buildWhatsAppUrl('Merhaba RELAXAX, canlı destek almak istiyorum.'),
+                );
+              }}
+              activeOpacity={0.85}
+            >
+              <MessageCircle size={15} color="#ffffff" />
+              <Text style={styles.waBtnText}>{dict.contact.liveSupport}</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </View>
@@ -441,80 +452,6 @@ export function LegalModal({ visible, lang, initialTab = 'terms', onClose }) {
           </TouchableOpacity>
         </View>
       </View>
-    </Modal>
-  );
-}
-
-// 6. Quick Help / Assistant Sheet
-export function AssistantModal({ visible, lang, dict, onClose, onApplyPromo }) {
-  const replies = VOICE_RESPONSES[lang] || VOICE_RESPONSES.tr;
-  const ui = EXTRA_UI_COPY[lang] || EXTRA_UI_COPY.tr;
-  const [message, setMessage] = useState(replies.welcome);
-
-  React.useEffect(() => {
-    setMessage((VOICE_RESPONSES[lang] || VOICE_RESPONSES.tr).welcome);
-  }, [lang, visible]);
-
-  const topics = [
-    { id: 'prices', label: dict.contact.voiceChipPrices },
-    { id: 'promo', label: dict.contact.voiceChipPromo },
-    { id: 'cities', label: dict.contact.voiceChipCities },
-    { id: 'payment', label: dict.contact.voiceChipPayment },
-  ];
-
-  const handleTopic = (id) => {
-    setMessage(replies[id] || replies.welcome);
-    if (id === 'promo') {
-      const code = lang === 'pl' ? 'WARSZAWA15' : 'RELAX10';
-      onApplyPromo?.(code);
-    }
-  };
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity activeOpacity={1} style={styles.sheetCard}>
-          <View style={styles.modalHead}>
-            <View style={styles.modalTitleRow}>
-              <Sparkles size={16} color={COLORS.gold} />
-              <Text style={styles.modalTitle}>{dict.contact.voiceTitle.replace('🎙️ ', '')}</Text>
-            </View>
-            <TouchableOpacity style={styles.iconCloseBtn} onPress={onClose}>
-              <X size={18} color={COLORS.ink} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.assistantBubble}>
-            <Text style={styles.assistantBubbleText}>{message}</Text>
-          </View>
-
-          <View style={styles.chipsWrap}>
-            {topics.map((t) => (
-              <TouchableOpacity
-                key={t.id}
-                style={styles.topicChip}
-                onPress={() => handleTopic(t.id)}
-                activeOpacity={0.78}
-              >
-                <Text style={styles.topicChipText}>{t.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            style={styles.waBtn}
-            onPress={() =>
-              openExternalUrl(
-                buildWhatsAppUrl(`Merhaba RELAXAX, mobil uygulamadan bilgi almak istiyorum.`),
-              )
-            }
-            activeOpacity={0.85}
-          >
-            <MessageCircle size={16} color="#ffffff" />
-            <Text style={styles.waBtnText}>{ui.waChatBtn}</Text>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </TouchableOpacity>
     </Modal>
   );
 }
@@ -887,41 +824,6 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.mono,
     fontSize: 10,
     color: COLORS.ink3,
-  },
-
-  assistantBubble: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.goldLine,
-    borderRadius: RADII.tile,
-    padding: 14,
-    marginBottom: 12,
-  },
-  assistantBubbleText: {
-    fontFamily: FONTS.body,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: COLORS.ink,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 14,
-  },
-  topicChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.goldSoft,
-    borderWidth: 1,
-    borderColor: COLORS.goldLine,
-  },
-  topicChipText: {
-    fontFamily: FONTS.mono,
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.gold2,
   },
   waBtn: {
     height: 46,
