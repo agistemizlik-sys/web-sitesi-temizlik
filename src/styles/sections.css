@@ -19,14 +19,18 @@
 }
 .rx-svc-card:hover { border-color: var(--gold-line); box-shadow: var(--shadow-soft); }
 
-.rx-svc-card__media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--surface-soft); }
-.rx-svc-card__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.55s var(--ease); }
-.rx-svc-card:hover .rx-svc-card__media img { transform: scale(1.04); }
+.rx-svc-card__media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #0b1120; }
+.rx-svc-card__media img,
+.rx-svc-card__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; transition: transform 0.55s var(--ease); }
+.rx-svc-card__video { z-index: 1; pointer-events: none; }
+.rx-svc-card:hover .rx-svc-card__media img,
+.rx-svc-card:hover .rx-svc-card__video { transform: scale(1.04); }
 
 .rx-svc-card__price {
   position: absolute;
   right: 12px;
   bottom: 12px;
+  z-index: 2;
   padding: 6px 12px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);

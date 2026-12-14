@@ -101,27 +101,41 @@ export function createTickAudio() {
 }
 
 export function initLivingCardVideos() {
-  const videos = document.querySelectorAll('.rx-calc-bg-video[data-src]');
-  if (!('IntersectionObserver' in window) || videos.length === 0) return;
+  const videos = document.querySelectorAll('.rx-calc-bg-video, .rx-svc-card__video');
+  if (videos.length === 0) return;
+
+  const ensurePlay = (vid) => {
+    vid.muted = true;
+    vid.defaultMuted = true;
+    if (!vid.getAttribute('src') && vid.dataset.src) {
+      vid.src = vid.dataset.src;
+    }
+    vid.play?.().catch(() => {});
+  };
+
+  if (!('IntersectionObserver' in window)) {
+    videos.forEach(ensurePlay);
+    return;
+  }
 
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         const vid = entry.target;
         if (entry.isIntersecting) {
-          if (!vid.src && vid.dataset.src) {
-            vid.src = vid.dataset.src;
-          }
-          vid.play?.().catch(() => {});
+          ensurePlay(vid);
         } else if (!vid.paused) {
           vid.pause();
         }
       });
     },
-    { rootMargin: '120px 0px' },
+    { rootMargin: '240px 0px' },
   );
 
-  videos.forEach((v) => observer.observe(v));
+  videos.forEach((v) => {
+    v.muted = true;
+    observer.observe(v);
+  });
 }
 
 export async function fetchAvailabilitySlots(city, date, lang) {

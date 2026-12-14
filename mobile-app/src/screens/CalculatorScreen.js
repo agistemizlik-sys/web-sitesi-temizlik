@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   View,
   Text,
   TextInput,
@@ -28,10 +29,11 @@ import {
   Navigation,
 } from 'lucide-react-native';
 import { COLORS, FONTS, RADII, SHADOWS } from '../theme';
+import { MEDIA } from '../data/media';
 import {
   SERVICES,
   FREQUENCIES,
-  EXTRAS,
+  getExtrasForCustomerType,
   ROOM_PRESETS,
   formatMoney,
 } from '../data/pricing';
@@ -46,6 +48,47 @@ import {
   copyToClipboard,
   openExternalUrl,
 } from '../utils/api';
+
+function CardBgVideo({ asset, opacity = 0.6, scrimColors, objectPosition = 'center 22%' }) {
+  const uri = typeof asset === 'string' ? asset : asset?.uri || asset?.default || '';
+  const colors = scrimColors || [
+    'rgba(8, 13, 25, 0.48)',
+    'rgba(8, 13, 25, 0.72)',
+    'rgba(7, 11, 20, 0.88)',
+  ];
+  return (
+    <View pointerEvents="none" style={styles.cardBgLayer}>
+      {Platform.OS === 'web' && uri
+        ? React.createElement('video', {
+            src: uri,
+            autoPlay: true,
+            muted: true,
+            loop: true,
+            playsInline: true,
+            style: {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition,
+              opacity,
+              pointerEvents: 'none',
+            },
+          })
+        : null}
+      <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}
+
+function formatExtraAmt(amount, currency) {
+  const val = Math.max(0, Math.round(Number(amount) || 0));
+  return currency === 'PLN'
+    ? `${val.toLocaleString('pl-PL')} zł`
+    : `${val.toLocaleString('tr-TR')} TL`;
+}
 
 export default function CalculatorScreen({
   lang,
@@ -117,10 +160,44 @@ export default function CalculatorScreen({
     }
   };
 
+  const extraQuantities = booking.extraQuantities || {};
+  const visibleExtras = getExtrasForCustomerType(booking.customerType);
+
   const toggleExtra = (id) => {
     const exists = booking.extras.includes(id);
     const next = exists ? booking.extras.filter((x) => x !== id) : [...booking.extras, id];
-    onUpdateBooking({ extras: next });
+    const nextQty = { ...extraQuantities };
+    if (!exists && !nextQty[id]) nextQty[id] = 1;
+    onUpdateBooking({ extras: next, extraQuantities: nextQty });
+  };
+
+  const adjustExtraQty = (id, delta) => {
+    const cur = Math.max(1, Number(extraQuantities[id]) || 1);
+    const nextQty = { ...extraQuantities };
+    if (delta > 0) {
+      nextQty[id] = Math.min(12, cur + 1);
+      const nextExtras = booking.extras.includes(id) ? booking.extras : [...booking.extras, id];
+      onUpdateBooking({ extras: nextExtras, extraQuantities: nextQty });
+    } else if (cur > 1) {
+      nextQty[id] = cur - 1;
+      onUpdateBooking({ extraQuantities: nextQty });
+    } else {
+      nextQty[id] = 1;
+      onUpdateBooking({
+        extras: booking.extras.filter((x) => x !== id),
+        extraQuantities: nextQty,
+      });
+    }
+  };
+
+  const switchCustomerType = (nextType) => {
+    const allowedIds = new Set(getExtrasForCustomerType(nextType).map((x) => x.id));
+    const filteredExtras = booking.extras.filter((id) => allowedIds.has(id));
+    const patch = { customerType: nextType, extras: filteredExtras };
+    if (nextType === 'corporate' && booking.service === 'standart') {
+      patch.service = 'kurumsal';
+    }
+    onUpdateBooking(patch);
   };
 
   const handleApplyPromo = async () => {
@@ -188,6 +265,7 @@ export default function CalculatorScreen({
       villa: booking.villa,
       frequency: booking.frequency,
       extras: booking.extras,
+      extraQuantities: booking.extraQuantities || {},
       scent: booking.scent,
       petFriendly: booking.petFriendly,
       babySafe: booking.babySafe,
@@ -311,7 +389,7 @@ export default function CalculatorScreen({
                 styles.custTab,
                 booking.customerType === 'personal' && styles.custTabActive,
               ]}
-              onPress={() => onUpdateBooking({ customerType: 'personal' })}
+              onPress={() => switchCustomerType('personal')}
               activeOpacity={0.82}
             >
               <User
@@ -333,7 +411,7 @@ export default function CalculatorScreen({
                 styles.custTab,
                 booking.customerType === 'corporate' && styles.custTabActive,
               ]}
-              onPress={() => onUpdateBooking({ customerType: 'corporate' })}
+              onPress={() => switchCustomerType('corporate')}
               activeOpacity={0.82}
             >
               <Building2
@@ -353,91 +431,95 @@ export default function CalculatorScreen({
           </View>
         </View>
 
-        {/* CONFIRMATION VIEW */}
+        {/* CONFIRMATION VIEW (Living Grandmother Video) */}
         {confirmed ? (
           <View style={styles.confirmCard}>
-            <View style={styles.confirmIconWrap}>
-              <CheckCircle2 size={32} color={COLORS.calcGold} />
-            </View>
-            <Text style={styles.confirmTitle}>{dict.booking.successTitle}</Text>
-            <Text style={styles.confirmDesc}>{dict.booking.successDesc}</Text>
-
-            <View style={styles.codeBox}>
-              <Text style={styles.codeLbl}>{dict.booking.successCodeLabel}</Text>
-              <Text style={styles.codeBig}>{confirmed.orderCode}</Text>
-              <Text style={styles.codeMeta}>
-                {confirmed.serviceTitle} · {confirmed.totalStr}
-                {'\n'}
-                {confirmed.cityLabel} · {confirmed.date} {confirmed.time}
-              </Text>
-            </View>
-
-            {confirmed.zoneStatus === 'blocked_south_gulf' && (
-              <View style={styles.zoneAlert}>
-                <AlertTriangle size={16} color={COLORS.calcGold} />
-                <Text style={styles.zoneAlertText}>{dict.booking.zoneBlockedNote}</Text>
+            <CardBgVideo asset={MEDIA.vid_grandmother} opacity={0.56} />
+            <View style={styles.confirmInner}>
+              <View style={styles.confirmIconWrap}>
+                <CheckCircle2 size={32} color={COLORS.calcGold} />
               </View>
-            )}
-            {confirmed.zoneStatus === 'outer_corridor' && (
-              <View style={styles.zoneAlert}>
-                <Navigation size={16} color={COLORS.calcGold} />
-                <Text style={styles.zoneAlertText}>{dict.booking.zoneOuterNote}</Text>
+              <Text style={styles.confirmTitle}>{dict.booking.successTitle}</Text>
+              <Text style={styles.confirmDesc}>{dict.booking.successDesc}</Text>
+
+              <View style={styles.codeBox}>
+                <Text style={styles.codeLbl}>{dict.booking.successCodeLabel}</Text>
+                <Text style={styles.codeBig}>{confirmed.orderCode}</Text>
+                <Text style={styles.codeMeta}>
+                  {confirmed.serviceTitle} · {confirmed.totalStr}
+                  {'\n'}
+                  {confirmed.cityLabel} · {confirmed.date} {confirmed.time}
+                </Text>
               </View>
-            )}
 
-            <View style={styles.confirmBtns}>
-              <TouchableOpacity
-                style={styles.goldCtaBtn}
-                onPress={() =>
-                  openExternalUrl(
-                    buildWhatsAppUrl(
-                      `Merhaba RELAXAX, ${confirmed.orderCode} kodlu (${confirmed.serviceTitle} · ${confirmed.totalStr} · ${confirmed.date} ${confirmed.time}) randevumu onaylıyorum.`,
-                    ),
-                  )
-                }
-              >
-                <MessageCircle size={16} color={COLORS.calcBg} />
-                <Text style={styles.goldCtaBtnText}>{dict.booking.successWa}</Text>
-              </TouchableOpacity>
+              {confirmed.zoneStatus === 'blocked_south_gulf' && (
+                <View style={styles.zoneAlert}>
+                  <AlertTriangle size={16} color={COLORS.calcGold} />
+                  <Text style={styles.zoneAlertText}>{dict.booking.zoneBlockedNote}</Text>
+                </View>
+              )}
+              {confirmed.zoneStatus === 'outer_corridor' && (
+                <View style={styles.zoneAlert}>
+                  <Navigation size={16} color={COLORS.calcGold} />
+                  <Text style={styles.zoneAlertText}>{dict.booking.zoneOuterNote}</Text>
+                </View>
+              )}
 
-              <View style={styles.confirmRow}>
+              <View style={styles.confirmBtns}>
                 <TouchableOpacity
-                  style={styles.darkOutlineBtn}
-                  onPress={async () => {
-                    await copyToClipboard(confirmed.orderCode);
-                    onShowToast?.(`${confirmed.orderCode} ${dict.booking.copiedToast}`, 'success');
-                  }}
+                  style={styles.goldCtaBtn}
+                  onPress={() =>
+                    openExternalUrl(
+                      buildWhatsAppUrl(
+                        `Merhaba RELAXAX, ${confirmed.orderCode} kodlu (${confirmed.serviceTitle} · ${confirmed.totalStr} · ${confirmed.date} ${confirmed.time}) randevumu onaylıyorum.`,
+                      ),
+                    )
+                  }
                 >
-                  <Copy size={13} color={COLORS.calcGold} />
-                  <Text style={styles.darkOutlineText}>{dict.booking.successCopy}</Text>
+                  <MessageCircle size={16} color={COLORS.calcBg} />
+                  <Text style={styles.goldCtaBtnText}>{dict.booking.successWa}</Text>
                 </TouchableOpacity>
 
+                <View style={styles.confirmRow}>
+                  <TouchableOpacity
+                    style={styles.darkOutlineBtn}
+                    onPress={async () => {
+                      await copyToClipboard(confirmed.orderCode);
+                      onShowToast?.(`${confirmed.orderCode} ${dict.booking.copiedToast}`, 'success');
+                    }}
+                  >
+                    <Copy size={13} color={COLORS.calcGold} />
+                    <Text style={styles.darkOutlineText}>{dict.booking.successCopy}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.darkOutlineBtn}
+                    onPress={() => onGoTrackCode?.(confirmed.orderCode)}
+                  >
+                    <Radio size={13} color={COLORS.calcSage} />
+                    <Text style={styles.darkOutlineText}>{dict.booking.successTrack}</Text>
+                  </TouchableOpacity>
+                </View>
+
                 <TouchableOpacity
-                  style={styles.darkOutlineBtn}
-                  onPress={() => onGoTrackCode?.(confirmed.orderCode)}
+                  style={styles.subtleTextBtn}
+                  onPress={() => setConfirmed(null)}
                 >
-                  <Radio size={13} color={COLORS.calcSage} />
-                  <Text style={styles.darkOutlineText}>{dict.booking.successTrack}</Text>
+                  <Text style={styles.subtleTextBtnLabel}>{dict.booking.successNew}</Text>
                 </TouchableOpacity>
               </View>
-
-              <TouchableOpacity
-                style={styles.subtleTextBtn}
-                onPress={() => setConfirmed(null)}
-              >
-                <Text style={styles.subtleTextBtnLabel}>{dict.booking.successNew}</Text>
-              </TouchableOpacity>
             </View>
           </View>
         ) : (
           <>
-            {/* STEP 1 CARD: SERVICE, LAYOUT, SPACE & FREQUENCY */}
+            {/* STEP 1 CARD: SERVICE, LAYOUT, SPACE & FREQUENCY (Living Mona Lisa Video) */}
             <View
               style={styles.darkCard}
               onLayout={(e) => {
                 stepY.current[1] = e.nativeEvent.layout.y;
               }}
             >
+              <CardBgVideo asset={MEDIA.vid_monalisa} opacity={0.62} />
               <View style={styles.cardTopRow}>
                 <Text style={styles.cardStepTitle}>{dict.booking.step1Title}</Text>
                 <View style={styles.expertBadge}>
@@ -632,40 +714,118 @@ export default function CalculatorScreen({
               </View>
             </View>
 
-            {/* STEP 2 CARD: EXTRAS, SCENTS & CARE PREFERENCES */}
+            {/* STEP 2A CARD: FULL EXTRA SERVICES CATALOG (Iconic Living Astronaut Video!) */}
             <View
               style={styles.darkCard}
               onLayout={(e) => {
                 stepY.current[2] = e.nativeEvent.layout.y;
               }}
             >
-              <Text style={styles.cardStepTitle}>{dict.booking.step2}</Text>
+              <CardBgVideo
+                asset={MEDIA.vid_astronaut}
+                opacity={0.72}
+                objectPosition="center 30%"
+                scrimColors={[
+                  'rgba(7, 11, 20, 0.34)',
+                  'rgba(7, 11, 20, 0.52)',
+                  'rgba(7, 11, 20, 0.74)',
+                ]}
+              />
+              <View style={styles.cardTopRow}>
+                <Text style={styles.cardStepTitle}>✦ {dict.booking.extrasLabel}</Text>
+                <View style={styles.expertBadge}>
+                  <Text style={styles.expertBadgeText}>
+                    {visibleExtras.length}{' '}
+                    {lang === 'en'
+                      ? 'OPTIONS'
+                      : lang === 'pl'
+                        ? 'OPCJI'
+                        : lang === 'de'
+                          ? 'OPTIONEN'
+                          : 'SEÇENEK'}
+                  </Text>
+                </View>
+              </View>
 
-              <Text style={styles.darkLabel}>{dict.booking.extrasLabel}</Text>
-              <View style={styles.twoColGrid}>
-                {EXTRAS.map((ex) => {
+              <View style={styles.extrasGrid}>
+                {visibleExtras.map((ex) => {
                   const selected = booking.extras.includes(ex.id);
-                  const lbl = dict.booking.extras[ex.id] || ex.id;
+                  const lbl = ex.label?.[lang] || ex.label?.tr || ex.id;
+                  const unit = ex.unit?.[lang] || ex.unit?.tr || '';
+                  const qty = Math.min(12, Math.max(1, Number(extraQuantities[ex.id]) || 1));
+                  const suffix = ex.perUnitSuffix && unit ? `/${unit}` : '';
+                  const priceText = `${formatExtraAmt(ex.price[currency], currency)}${suffix}`;
+                  const oldText =
+                    ex.oldPrice && ex.oldPrice[currency]
+                      ? formatExtraAmt(ex.oldPrice[currency], currency)
+                      : '';
+
                   return (
                     <TouchableOpacity
                       key={ex.id}
-                      style={[styles.extraTile, selected && styles.extraTileActive]}
+                      style={[styles.extraCard, selected && styles.extraCardActive]}
                       onPress={() => toggleExtra(ex.id)}
-                      activeOpacity={0.82}
+                      activeOpacity={0.84}
                     >
-                      <View style={styles.extraTop}>
-                        <Text style={styles.extraPrice}>
-                          +{formatMoney(ex.price[currency], currency)}
-                        </Text>
-                        {selected && <Check size={13} color={COLORS.calcGold} />}
-                      </View>
-                      <Text style={styles.extraLbl} numberOfLines={2}>
+                      {selected && (
+                        <View style={styles.extraCheckBadge}>
+                          <Check size={11} color={COLORS.calcBg} strokeWidth={3} />
+                        </View>
+                      )}
+                      <Text style={styles.extraIcon}>{ex.icon || '✨'}</Text>
+                      <Text style={styles.extraCardTitle} numberOfLines={3}>
                         {lbl}
                       </Text>
+
+                      <View style={styles.extraPricePill}>
+                        <Text style={styles.extraPriceMain}>{priceText}</Text>
+                        {Boolean(oldText) && (
+                          <Text style={styles.extraPriceOld}>{oldText}</Text>
+                        )}
+                      </View>
+
+                      {ex.hasCounter && (
+                        <View
+                          style={[
+                            styles.extraCounterBar,
+                            selected && styles.extraCounterBarActive,
+                          ]}
+                        >
+                          <TouchableOpacity
+                            style={styles.extraQtyBtn}
+                            onPress={(ev) => {
+                              ev?.stopPropagation?.();
+                              adjustExtraQty(ex.id, -1);
+                            }}
+                            activeOpacity={0.75}
+                          >
+                            <Minus size={12} color="#ffffff" />
+                          </TouchableOpacity>
+                          <Text style={styles.extraQtyVal} numberOfLines={1}>
+                            {qty} {unit}
+                          </Text>
+                          <TouchableOpacity
+                            style={styles.extraQtyBtn}
+                            onPress={(ev) => {
+                              ev?.stopPropagation?.();
+                              adjustExtraQty(ex.id, 1);
+                            }}
+                            activeOpacity={0.75}
+                          >
+                            <Plus size={12} color="#ffffff" />
+                          </TouchableOpacity>
+                        </View>
+                      )}
                     </TouchableOpacity>
                   );
                 })}
               </View>
+            </View>
+
+            {/* STEP 2B CARD: SCENTS & CARE PREFERENCES (Living Samurai Video) */}
+            <View style={styles.darkCard}>
+              <CardBgVideo asset={MEDIA.vid_samurai} opacity={0.58} />
+              <Text style={styles.cardStepTitle}>{dict.booking.step2}</Text>
 
               <Text style={styles.darkLabel}>{dict.booking.scentLabel}</Text>
               <View style={styles.chipsWrap}>
@@ -708,13 +868,14 @@ export default function CalculatorScreen({
               </View>
             </View>
 
-            {/* STEP 3 CARD: CITY, DISTRICT, DATE, TIME & CONTACT */}
+            {/* STEP 3 CARD: CITY, DISTRICT, DATE, TIME & CONTACT (Living Victorian Video) */}
             <View
               style={styles.darkCard}
               onLayout={(e) => {
                 stepY.current[3] = e.nativeEvent.layout.y;
               }}
             >
+              <CardBgVideo asset={MEDIA.vid_victorian} opacity={0.56} />
               <Text style={styles.cardStepTitle}>{dict.booking.step3}</Text>
 
               {/* City Selector */}
@@ -913,8 +1074,17 @@ export default function CalculatorScreen({
               <Text style={styles.paymentNote}>{dict.booking.paymentNote}</Text>
             </View>
 
-            {/* ICONIC GOLD-FRAMED LIVE SUMMARY & PROMO CARD (Matches Screenshot!) */}
+            {/* ICONIC GOLD-FRAMED LIVE SUMMARY & PROMO CARD (Living Mona Lisa Video!) */}
             <View style={styles.summaryCard}>
+              <CardBgVideo
+                asset={MEDIA.vid_monalisa}
+                opacity={0.64}
+                scrimColors={[
+                  'rgba(8, 13, 25, 0.36)',
+                  'rgba(8, 13, 25, 0.68)',
+                  'rgba(7, 11, 20, 0.90)',
+                ]}
+              />
               <Text style={styles.summaryHeading}>
                 {serviceCopy.title} · {formatSummarySpace()}
               </Text>
@@ -1223,8 +1393,14 @@ const styles = StyleSheet.create({
   custTabText: { fontFamily: FONTS.body, fontSize: 12, fontWeight: '600', color: COLORS.calcDim },
   custTabTextActive: { color: COLORS.calcGoldLight, fontWeight: '700' },
 
+  cardBgLayer: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: 'hidden',
+  },
   darkCard: {
-    backgroundColor: COLORS.calcSurface,
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#0b1120',
     borderRadius: RADII.dash,
     borderWidth: 1,
     borderColor: COLORS.calcBorder,
@@ -1407,19 +1583,115 @@ const styles = StyleSheet.create({
   freqBadgeActive: { backgroundColor: COLORS.calcGold },
   freqBadgeText: { fontFamily: FONTS.mono, fontSize: 9.5, fontWeight: '700', color: COLORS.calcGold },
 
-  extraTile: {
-    width: '48.5%',
-    backgroundColor: COLORS.calcTile,
-    borderWidth: 1,
-    borderColor: COLORS.calcBorderSubtle,
-    borderRadius: RADII.tile,
-    padding: 10,
-    gap: 5,
+  extrasGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  extraTileActive: { borderColor: COLORS.calcGold, backgroundColor: 'rgba(251, 191, 36, 0.14)' },
-  extraTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  extraPrice: { fontFamily: FONTS.mono, fontSize: 10.5, fontWeight: '700', color: COLORS.calcGold },
-  extraLbl: { fontFamily: FONTS.body, fontSize: 12, fontWeight: '600', color: COLORS.calcInk, lineHeight: 16 },
+  extraCard: {
+    width: '48.2%',
+    position: 'relative',
+    backgroundColor: 'rgba(11, 18, 34, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+    borderRadius: 15,
+    paddingHorizontal: 10,
+    paddingTop: 15,
+    paddingBottom: 12,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: 156,
+  },
+  extraCardActive: {
+    borderColor: COLORS.calcGold,
+    backgroundColor: 'rgba(251, 191, 36, 0.16)',
+  },
+  extraCheckBadge: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    backgroundColor: COLORS.calcGold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  extraIcon: {
+    fontSize: 26,
+    lineHeight: 30,
+  },
+  extraCardTitle: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#f8fafc',
+    lineHeight: 16.5,
+    textAlign: 'center',
+  },
+  extraPricePill: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 5,
+    paddingHorizontal: 7,
+    borderRadius: 9,
+    backgroundColor: 'rgba(245, 158, 11, 0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.48)',
+    marginTop: 'auto',
+  },
+  extraPriceMain: {
+    fontFamily: FONTS.body,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.calcGold,
+  },
+  extraPriceOld: {
+    fontFamily: FONTS.body,
+    fontSize: 10.5,
+    fontWeight: '500',
+    color: '#94a3b8',
+    textDecorationLine: 'line-through',
+  },
+  extraCounterBar: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+    padding: 4,
+    borderRadius: 10,
+    backgroundColor: 'rgba(7, 11, 20, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.28)',
+  },
+  extraCounterBarActive: {
+    borderColor: 'rgba(251, 191, 36, 0.5)',
+  },
+  extraQtyBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    backgroundColor: 'rgba(30, 41, 59, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  extraQtyVal: {
+    fontFamily: FONTS.body,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#ffffff',
+    textAlign: 'center',
+    flexShrink: 1,
+  },
 
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   scentChip: {
@@ -1526,6 +1798,8 @@ const styles = StyleSheet.create({
 
   // ICONIC GOLD SUMMARY CARD
   summaryCard: {
+    position: 'relative',
+    overflow: 'hidden',
     backgroundColor: '#0c1324',
     borderRadius: RADII.dash,
     borderWidth: 1.6,
@@ -1632,10 +1906,15 @@ const styles = StyleSheet.create({
   },
 
   confirmCard: {
+    position: 'relative',
+    overflow: 'hidden',
     backgroundColor: '#0c1324',
     borderRadius: RADII.dash,
     borderWidth: 1.6,
     borderColor: COLORS.calcGold,
+  },
+  confirmInner: {
+    position: 'relative',
     padding: 18,
     alignItems: 'center',
     gap: 12,

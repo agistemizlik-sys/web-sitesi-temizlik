@@ -106,6 +106,11 @@ function bootstrap() {
           <article class="rx-svc-card">
             <div class="rx-svc-card__media">
               <img src="${svc.image}" alt="${escapeHTML(copy.title)}" loading="lazy" />
+              ${
+                svc.video
+                  ? `<video class="rx-svc-card__video" src="${svc.video}" poster="${svc.image}" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>`
+                  : ''
+              }
               <span class="rx-svc-card__price rx-tabular">${escapeHTML(dict.services.fromLabel)} ${escapeHTML(startPrice)}</span>
             </div>
             <div class="rx-svc-card__body">
@@ -125,6 +130,12 @@ function bootstrap() {
           </article>`;
       })
       .join('');
+
+    grid.querySelectorAll('.rx-svc-card__video').forEach((v) => {
+      v.muted = true;
+      v.defaultMuted = true;
+      v.play?.().catch(() => {});
+    });
   }
 
   // Render 3-Tier Editorial Packages

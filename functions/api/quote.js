@@ -31,7 +31,8 @@ export async function onRequestPost(context) {
       sqm: body.squareMeters ?? body.sqm,
       villa: Boolean(body.villa),
       frequency: body.frequency,
-      extras: Array.isArray(body.extras) ? body.extras : [],
+      extras: Array.isArray(body.extras) || (body.extras && typeof body.extras === 'object') ? body.extras : [],
+      extraQuantities: body.extraQuantities && typeof body.extraQuantities === 'object' ? body.extraQuantities : null,
       currency: isPL ? 'PLN' : 'TRY',
     });
 

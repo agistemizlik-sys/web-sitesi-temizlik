@@ -1,6 +1,6 @@
 // ============================================================================
 // RELAXAX — Tek Kaynak Fiyatlandırma Motoru (Single Source of Truth)
-// Frontend hesaplayıcı, hizmet kartları, paketler ve backend /api/quote ile %100 uyumlu.
+// Frontend hesaplayıcı, hizmet kartları, mobil uygulama ve backend /api/quote ile %100 uyumlu.
 // ============================================================================
 
 export const SERVICES = {
@@ -8,6 +8,7 @@ export const SERVICES = {
     id: 'standart',
     index: '01',
     image: '/images/card_standart_bg.webp',
+    video: '/videos/monalisa.mp4',
     base: { TRY: 1850, PLN: 219 },
     perRoom: { TRY: 350, PLN: 45 },
     perBath: { TRY: 250, PLN: 35 },
@@ -24,6 +25,7 @@ export const SERVICES = {
     id: 'detayli',
     index: '02',
     image: '/images/card_detayli_bg.webp',
+    video: '/videos/astronaut.mp4',
     base: { TRY: 2450, PLN: 289 },
     perRoom: { TRY: 450, PLN: 60 },
     perBath: { TRY: 350, PLN: 45 },
@@ -40,6 +42,7 @@ export const SERVICES = {
     id: 'tasinma',
     index: '03',
     image: '/images/card_tasinma_bg.webp',
+    video: '/videos/victorian.mp4',
     base: { TRY: 2750, PLN: 319 },
     perRoom: { TRY: 500, PLN: 65 },
     perBath: { TRY: 400, PLN: 50 },
@@ -56,6 +59,7 @@ export const SERVICES = {
     id: 'insaat',
     index: '04',
     image: '/images/card_insaat_bg.webp',
+    video: '/videos/knight.mp4',
     base: { TRY: 3350, PLN: 389 },
     perRoom: { TRY: 600, PLN: 80 },
     perBath: { TRY: 500, PLN: 65 },
@@ -72,6 +76,7 @@ export const SERVICES = {
     id: 'kurumsal',
     index: '05',
     image: '/images/card_kurumsal_bg.webp',
+    video: '/videos/roman.mp4',
     base: { TRY: 2550, PLN: 299 },
     perRoom: { TRY: 400, PLN: 55 },
     perBath: { TRY: 300, PLN: 40 },
@@ -88,6 +93,7 @@ export const SERVICES = {
     id: 'dezenfeksiyon',
     index: '06',
     image: '/images/card_dezenfeksiyon_bg.webp',
+    video: '/videos/samurai.mp4',
     base: { TRY: 2200, PLN: 259 },
     perRoom: { TRY: 300, PLN: 40 },
     perBath: { TRY: 250, PLN: 35 },
@@ -109,17 +115,441 @@ export const FREQUENCIES = {
   weekly: { id: 'weekly', discountRate: 0.20 },
 };
 
+// Tam Kapsamlı Ekstra Hizmetler (Bireysel 18 + Kurumsal 12, Adet Sayaçlı & İndirimli Eski Fiyatlı)
 export const EXTRAS = [
-  { id: 'firin', price: { TRY: 450, PLN: 59 }, durationMin: 30 },
-  { id: 'buzdolabi', price: { TRY: 450, PLN: 59 }, durationMin: 35 },
-  { id: 'mutfak_dolabi', price: { TRY: 650, PLN: 75 }, durationMin: 45 },
-  { id: 'pencere', price: { TRY: 450, PLN: 59 }, durationMin: 40 },
-  { id: 'koltuk_yikama', price: { TRY: 850, PLN: 119 }, durationMin: 60 },
-  { id: 'yatak_mite', price: { TRY: 600, PLN: 89 }, durationMin: 40 },
-  { id: 'utu', price: { TRY: 450, PLN: 59 }, durationMin: 45 },
-  { id: 'balkon', price: { TRY: 350, PLN: 49 }, durationMin: 30 },
-  { id: 'ekip_2', price: { TRY: 550, PLN: 79 }, durationMin: -45 },
+  // --- BİREYSEL EKSTRA HİZMETLER ---
+  {
+    id: 'firin',
+    scope: 'personal',
+    icon: '🍳',
+    price: { TRY: 350, PLN: 59 },
+    oldPrice: { TRY: 550, PLN: 75 },
+    durationMin: 30,
+    label: {
+      tr: 'Fırın İçi Yağ Çözücü Temizlik',
+      en: 'Inside Oven Degreasing',
+      pl: 'Czyszczenie Wnętrza Piekarnika',
+      de: 'Backofen-Innenreinigung',
+    },
+  },
+  {
+    id: 'buzdolabi',
+    scope: 'personal',
+    icon: '🧊',
+    price: { TRY: 350, PLN: 55 },
+    oldPrice: { TRY: 550, PLN: 70 },
+    durationMin: 35,
+    label: {
+      tr: 'Buzdolabı İçi Hijyen & Koku Giderme',
+      en: 'Fridge Interior & Odor Care',
+      pl: 'Mycie Wnętrza Lodówki',
+      de: 'Kühlschrank-Innenhygiene',
+    },
+  },
+  {
+    id: 'mutfak_dolabi',
+    scope: 'personal',
+    icon: '🗄️',
+    price: { TRY: 500, PLN: 75 },
+    oldPrice: { TRY: 800, PLN: 95 },
+    durationMin: 45,
+    label: {
+      tr: 'Mutfak Dolapları İçi Temizlik',
+      en: 'Inside Kitchen Cabinets',
+      pl: 'Mycie Wnętrza Szafek Kuchennych',
+      de: 'Küchenschränke Innenreinigung',
+    },
+  },
+  {
+    id: 'davlumbaz',
+    scope: 'personal',
+    icon: '🛢️',
+    price: { TRY: 350, PLN: 49 },
+    oldPrice: { TRY: 550, PLN: 65 },
+    durationMin: 30,
+    label: {
+      tr: 'Davlumbaz & Filtre Yağ Arındırma',
+      en: 'Hood & Filter Degreasing',
+      pl: 'Odtłuszczanie Okapu i Filtrów',
+      de: 'Dunstabzug & Filter-Entfettung',
+    },
+  },
+  {
+    id: 'bulasik',
+    scope: 'personal',
+    icon: '🍽️',
+    price: { TRY: 250, PLN: 39 },
+    oldPrice: { TRY: 400, PLN: 50 },
+    durationMin: 25,
+    label: {
+      tr: 'Bulaşık Yıkama & Dizme',
+      en: 'Dishwashing & Arranging',
+      pl: 'Mycie i Układanie Naczyń',
+      de: 'Geschirrspülen & Einräumen',
+    },
+  },
+  {
+    id: 'mikrodalga',
+    scope: 'personal',
+    icon: '📻',
+    price: { TRY: 200, PLN: 29 },
+    oldPrice: { TRY: 350, PLN: 40 },
+    durationMin: 20,
+    label: {
+      tr: 'Mikrodalga Fırın Yıkama',
+      en: 'Microwave Deep Clean',
+      pl: 'Mycie Kuchenki Mikrofalowej',
+      de: 'Mikrowellen-Reinigung',
+    },
+  },
+  {
+    id: 'pencere',
+    scope: 'personal',
+    icon: '🪟',
+    price: { TRY: 300, PLN: 49 },
+    oldPrice: { TRY: 500, PLN: 65 },
+    durationMin: 25,
+    hasCounter: true,
+    unit: { tr: 'kanat', en: 'panel', pl: 'skrz.', de: 'Flügel' },
+    label: {
+      tr: 'Pencere & Çerçeve Silimi',
+      en: 'Window & Frame Detailing',
+      pl: 'Mycie Okien i Ram',
+      de: 'Fenster- & Rahmenreinigung',
+    },
+  },
+  {
+    id: 'balkon',
+    scope: 'personal',
+    icon: '🏢',
+    price: { TRY: 350, PLN: 55 },
+    oldPrice: { TRY: 550, PLN: 75 },
+    durationMin: 30,
+    label: {
+      tr: 'Balkon / Teras Derin Yıkama',
+      en: 'Balcony / Terrace Deep Wash',
+      pl: 'Głębokie Mycie Balkonu / Tarasu',
+      de: 'Balkon- & Terrassenreinigung',
+    },
+  },
+  {
+    id: 'utu',
+    scope: 'personal',
+    icon: '👕',
+    price: { TRY: 400, PLN: 59 },
+    oldPrice: { TRY: 650, PLN: 79 },
+    durationMin: 60,
+    hasCounter: true,
+    perUnitSuffix: true,
+    unit: { tr: 'saat', en: 'hr', pl: 'godz.', de: 'Std.' },
+    label: {
+      tr: 'Ütüleme Hizmeti',
+      en: 'Ironing Service',
+      pl: 'Usługa Prasowania',
+      de: 'Bügelservice',
+    },
+  },
+  {
+    id: 'koltuk_yikama',
+    scope: 'personal',
+    icon: '🛋️',
+    price: { TRY: 650, PLN: 119 },
+    oldPrice: { TRY: 1100, PLN: 150 },
+    durationMin: 55,
+    hasCounter: true,
+    unit: { tr: 'adet', en: 'item', pl: 'szt.', de: 'Stk.' },
+    label: {
+      tr: 'Koltuk & Kanepe Buharlı Yıkama',
+      en: 'Sofa & Couch Steam Wash',
+      pl: 'Pranie Parowe Kanapy i Foteli',
+      de: 'Sofa-Dampfreinigung',
+    },
+  },
+  {
+    id: 'yatak_mite',
+    scope: 'personal',
+    icon: '🛏️',
+    price: { TRY: 450, PLN: 89 },
+    oldPrice: { TRY: 800, PLN: 115 },
+    durationMin: 40,
+    hasCounter: true,
+    unit: { tr: 'adet', en: 'bed', pl: 'szt.', de: 'Stk.' },
+    label: {
+      tr: 'Yatak / Baza Anti-Alerjen Vakumu',
+      en: 'Mattress Anti-Allergen Vac',
+      pl: 'Odkurzanie Antyalergiczne Materaca',
+      de: 'Matratzen-Milbenentfernung',
+    },
+  },
+  {
+    id: 'gardrop',
+    scope: 'personal',
+    icon: '🚪',
+    price: { TRY: 350, PLN: 55 },
+    oldPrice: { TRY: 550, PLN: 70 },
+    durationMin: 35,
+    label: {
+      tr: 'Gardırop İçi Düzenleme & Katlama',
+      en: 'Wardrobe Organization & Folding',
+      pl: 'Porządkowanie Wnętrza Szafy',
+      de: 'Kleiderschrank-Ordnung',
+    },
+  },
+  {
+    id: 'bulasik_makinesi',
+    scope: 'personal',
+    icon: '🧼',
+    price: { TRY: 350, PLN: 45 },
+    oldPrice: { TRY: 450, PLN: 60 },
+    durationMin: 25,
+    label: {
+      tr: 'Bulaşık Makinesi Filtre & Kireç Bakımı',
+      en: 'Dishwasher Filter & Descaling',
+      pl: 'Czyszczenie Filtra Zmywarki',
+      de: 'Spülmaschinen-Entkalkung',
+    },
+  },
+  {
+    id: 'cam_balkon',
+    scope: 'personal',
+    icon: '🪟',
+    price: { TRY: 400, PLN: 45 },
+    oldPrice: { TRY: 500, PLN: 60 },
+    durationMin: 30,
+    hasCounter: true,
+    unit: { tr: 'kanat', en: 'panel', pl: 'skrz.', de: 'Flügel' },
+    label: {
+      tr: 'Cam Balkon Korkulukları & Raylar',
+      en: 'Glass Balcony Rails & Panels',
+      pl: 'Szyby Balkonowe i Prowadnice',
+      de: 'Glasbalkon & Schienen',
+    },
+  },
+  {
+    id: 'duvar_silimi',
+    scope: 'personal',
+    icon: '🧱',
+    price: { TRY: 700, PLN: 79 },
+    oldPrice: { TRY: 900, PLN: 100 },
+    durationMin: 60,
+    label: {
+      tr: 'Duvar Silimi & Derz Parlatma',
+      en: 'Wall Wiping & Grout Polishing',
+      pl: 'Mycie Ścian i Fug',
+      de: 'Wand- & Fugenreinigung',
+    },
+  },
+  {
+    id: 'kedi_kabi',
+    scope: 'personal',
+    icon: '🐱',
+    price: { TRY: 250, PLN: 29 },
+    oldPrice: { TRY: 350, PLN: 40 },
+    durationMin: 20,
+    label: {
+      tr: 'Evcil Hayvan Alanı Dezenfeksiyonu',
+      en: 'Pet Area Disinfection',
+      pl: 'Dezynfekcja Strefy Zwierząt',
+      de: 'Haustierbereich-Desinfektion',
+    },
+  },
+  {
+    id: 'kamerali_temizlik',
+    scope: 'both',
+    icon: '📹',
+    price: { TRY: 550, PLN: 69 },
+    oldPrice: { TRY: 700, PLN: 90 },
+    durationMin: 0,
+    label: {
+      tr: 'Kameralı Güvence (Vücut Kamerası)',
+      en: 'Body-Cam Verified Clean',
+      pl: 'Gwarancja z Kamerą Osobistą',
+      de: 'Kamera-Verifizierte Reinigung',
+    },
+  },
+  {
+    id: 'ek_saat',
+    scope: 'both',
+    icon: '⏱️',
+    price: { TRY: 450, PLN: 55 },
+    oldPrice: { TRY: 550, PLN: 70 },
+    durationMin: 60,
+    hasCounter: true,
+    perUnitSuffix: true,
+    unit: { tr: 'saat', en: 'hr', pl: 'godz.', de: 'Std.' },
+    label: {
+      tr: 'İlave Çalışma Süresi (Ek Saat)',
+      en: 'Additional Cleaning Time',
+      pl: 'Dodatkowa Godzina Pracy',
+      de: 'Zusätzliche Arbeitsstunde',
+    },
+  },
+  {
+    id: 'ekip_2',
+    scope: 'personal',
+    icon: '⚡',
+    price: { TRY: 550, PLN: 79 },
+    oldPrice: { TRY: 750, PLN: 99 },
+    durationMin: -45,
+    label: {
+      tr: '+1 Hızlı Uzman Ekip',
+      en: '+1 Express Specialist',
+      pl: '+1 Ekspresowy Ekspert',
+      de: '+1 Express-Fachkraft',
+    },
+  },
+
+  // --- KURUMSAL EKSTRA HİZMETLER ---
+  {
+    id: 'cephe_cam',
+    scope: 'corporate',
+    icon: '🏢',
+    price: { TRY: 1400, PLN: 169 },
+    oldPrice: { TRY: 1800, PLN: 220 },
+    durationMin: 60,
+    hasCounter: true,
+    unit: { tr: 'adet', en: 'unit', pl: 'szt.', de: 'Stk.' },
+    label: {
+      tr: 'Dış Cephe & Yüksek Cam Silimi',
+      en: 'High Facade & Exterior Glass',
+      pl: 'Mycie Elewacji i Wysokich Okien',
+      de: 'Fassaden- & Hochglasreinigung',
+    },
+  },
+  {
+    id: 'server_it',
+    scope: 'corporate',
+    icon: '🖥️',
+    price: { TRY: 850, PLN: 99 },
+    oldPrice: { TRY: 1100, PLN: 130 },
+    durationMin: 40,
+    label: {
+      tr: 'Sunucu Odası & IT Antistatik Temizlik',
+      en: 'Server Room & IT Antistatic Care',
+      pl: 'Serwerownia i Sprzęt IT Antystat.',
+      de: 'Serverraum & IT Antistatik',
+    },
+  },
+  {
+    id: 'ulv_dezenfeksiyon',
+    scope: 'corporate',
+    icon: '🦠',
+    price: { TRY: 950, PLN: 119 },
+    oldPrice: { TRY: 1300, PLN: 160 },
+    durationMin: 45,
+    label: {
+      tr: 'Tıbbi Seviye ULV Sisleme & Ozon',
+      en: 'Medical ULV Fogging & Ozone',
+      pl: 'Zamgławianie ULV i Ozonowanie',
+      de: 'ULV-Vernebelung & Ozon',
+    },
+  },
+  {
+    id: 'ofis_mutfak',
+    scope: 'corporate',
+    icon: '☕',
+    price: { TRY: 600, PLN: 75 },
+    oldPrice: { TRY: 800, PLN: 100 },
+    durationMin: 35,
+    label: {
+      tr: 'Endüstriyel Kahve & Çay Makineleri',
+      en: 'Office Coffee & Bar Hygiene',
+      pl: 'Higiena Ekspresów i Kuchni Biura',
+      de: 'Kaffeemaschinen & Teeküche',
+    },
+  },
+  {
+    id: 'ofis_koltuk',
+    scope: 'corporate',
+    icon: '🪑',
+    price: { TRY: 800, PLN: 99 },
+    oldPrice: { TRY: 1100, PLN: 135 },
+    durationMin: 45,
+    hasCounter: true,
+    unit: { tr: 'adet', en: 'chair', pl: 'szt.', de: 'Stk.' },
+    label: {
+      tr: 'Makam & Toplantı Koltukları Yıkama',
+      en: 'Executive & Meeting Chairs Steam',
+      pl: 'Pranie Foteli Biurowych',
+      de: 'Bürostuhl-Dampfreinigung',
+    },
+  },
+  {
+    id: 'ofis_hali',
+    scope: 'corporate',
+    icon: '🧽',
+    price: { TRY: 1200, PLN: 149 },
+    oldPrice: { TRY: 1600, PLN: 200 },
+    durationMin: 60,
+    label: {
+      tr: 'Karo Halı Döner Fırçalı Şampuanlama',
+      en: 'Commercial Carpet Shampooing',
+      pl: 'Szamponowanie Wykładzin Biurowych',
+      de: 'Teppichfliesen-Shampoonierung',
+    },
+  },
+  {
+    id: 'jaluzi_seperator',
+    scope: 'corporate',
+    icon: '🚪',
+    price: { TRY: 550, PLN: 69 },
+    oldPrice: { TRY: 750, PLN: 95 },
+    durationMin: 35,
+    label: {
+      tr: 'Akustik Panel, Seperatör & Jaluzi',
+      en: 'Acoustic Panels & Blinds',
+      pl: 'Panele Akustyczne i Żaluzje',
+      de: 'Akustikpaneele & Jalousien',
+    },
+  },
+  {
+    id: 'zemin_cila',
+    scope: 'corporate',
+    icon: '🪵',
+    price: { TRY: 1600, PLN: 199 },
+    oldPrice: { TRY: 2200, PLN: 270 },
+    durationMin: 90,
+    label: {
+      tr: 'Mermer / Epoksi Zemin Cila & Parlatma',
+      en: 'Marble / Epoxy Floor Polishing',
+      pl: 'Polerowanie Marmuru i Epoksydu',
+      de: 'Marmor- & Epoxid-Politur',
+    },
+  },
+  {
+    id: 'arsiv_temizlik',
+    scope: 'corporate',
+    icon: '🗑️',
+    price: { TRY: 750, PLN: 89 },
+    oldPrice: { TRY: 950, PLN: 120 },
+    durationMin: 40,
+    label: {
+      tr: 'Gizlilik Protokollü Arşiv Temizliği',
+      en: 'Confidential Archive Care',
+      pl: 'Sprzątanie Archiwum (Poufne)',
+      de: 'Vertrauliche Archivpflege',
+    },
+  },
+  {
+    id: 'wc_asidik',
+    scope: 'corporate',
+    icon: '🚽',
+    price: { TRY: 700, PLN: 85 },
+    oldPrice: { TRY: 950, PLN: 115 },
+    durationMin: 45,
+    label: {
+      tr: 'Çoklu Personel W/C Kireç & Bakteri Kürü',
+      en: 'Multi-Restroom Acidic Descale',
+      pl: 'Dezynfekcja Wielu Toalet Biurowych',
+      de: 'Sanitär-Tiefenentkalkung',
+    },
+  },
 ];
+
+export function getExtrasForCustomerType(customerType = 'personal') {
+  const target = customerType === 'corporate' ? 'corporate' : 'personal';
+  return EXTRAS.filter((e) => e.scope === target || e.scope === 'both');
+}
 
 export const ROOM_PRESETS = [
   { id: '1+1', rooms: 1, baths: 1, sqm: 70, villa: false },
@@ -171,6 +601,7 @@ export function calculateQuote({
   villa = false,
   frequency = 'once',
   extras = [],
+  extraQuantities = null,
   currency = 'TRY',
   promo = null,
 }) {
@@ -195,12 +626,30 @@ export function calculateQuote({
 
   let extrasTotal = 0;
   let extrasDuration = 0;
-  const selectedExtraIds = Array.isArray(extras) ? extras : [];
-  for (const id of selectedExtraIds) {
+  const normalizedEntries = [];
+
+  if (Array.isArray(extras)) {
+    for (const entry of extras) {
+      if (typeof entry === 'string') {
+        const q = extraQuantities && Number(extraQuantities[entry]) > 0 ? Number(extraQuantities[entry]) : 1;
+        normalizedEntries.push({ id: entry, qty: Math.min(12, Math.max(1, Math.round(q))) });
+      } else if (entry && typeof entry === 'object' && entry.id) {
+        normalizedEntries.push({ id: entry.id, qty: Math.min(12, Math.max(1, Math.round(Number(entry.qty) || 1))) });
+      }
+    }
+  } else if (extras && typeof extras === 'object') {
+    for (const [id, qty] of Object.entries(extras)) {
+      const q = Math.round(Number(qty) || 0);
+      if (q > 0) normalizedEntries.push({ id, qty: Math.min(12, q) });
+    }
+  }
+
+  for (const { id, qty } of normalizedEntries) {
     const item = EXTRAS.find((e) => e.id === id);
     if (item) {
-      extrasTotal += item.price[cur];
-      extrasDuration += item.durationMin;
+      const safeQty = item.hasCounter ? qty : 1;
+      extrasTotal += item.price[cur] * safeQty;
+      extrasDuration += item.durationMin * safeQty;
     }
   }
 
@@ -220,7 +669,7 @@ export function calculateQuote({
 
   const total = Math.max(0, afterFrequency - promoDiscount);
 
-  const hasTwoPersonExtra = selectedExtraIds.includes('ekip_2');
+  const hasTwoPersonExtra = normalizedEntries.some((e) => e.id === 'ekip_2');
   const staffCount =
     safeRooms >= 6 || safeSqm >= 260
       ? 3
@@ -230,7 +679,7 @@ export function calculateQuote({
 
   const rawMinutes = svc.baseDurationMin + (safeRooms - 1) * 35 + (safeBaths - 1) * 25 + extrasDuration;
   const adjustedMinutes = Math.max(120, Math.round(rawMinutes / (staffCount >= 3 ? 1.55 : staffCount === 2 ? 1.3 : 1)));
-  const durationHours = Math.round((adjustedMinutes / 60) * 2) / 2; // 0.5 saatlik adımlar
+  const durationHours = Math.round((adjustedMinutes / 60) * 2) / 2;
 
   return {
     service: svcKey,

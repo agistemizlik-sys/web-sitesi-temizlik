@@ -6,6 +6,7 @@ import {
   SERVICES,
   FREQUENCIES,
   EXTRAS,
+  getExtrasForCustomerType,
   ROOM_PRESETS,
   calculateQuote,
   formatMoney,
@@ -40,6 +41,7 @@ function loadDraftState() {
     villa: false,
     frequency: 'once',
     extras: new Set(),
+    extraQuantities: {},
     scent: 'white_tea',
     petCare: false,
     babyCare: false,
@@ -63,6 +65,9 @@ function loadDraftState() {
       if (typeof saved.villa === 'boolean') state.villa = saved.villa;
       if (saved.frequency && FREQUENCIES[saved.frequency]) state.frequency = saved.frequency;
       if (Array.isArray(saved.extras)) state.extras = new Set(saved.extras);
+      if (saved.extraQuantities && typeof saved.extraQuantities === 'object') {
+        state.extraQuantities = saved.extraQuantities;
+      }
       if (saved.city) state.city = getCityById(saved.city).id;
       if (saved.district) state.district = saved.district;
     }
@@ -134,6 +139,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
           villa: state.villa,
           frequency: state.frequency,
           extras: Array.from(state.extras),
+          extraQuantities: state.extraQuantities,
           city: state.city,
           district: state.district,
         }),
@@ -152,9 +158,15 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       villa: state.villa,
       frequency: state.frequency,
       extras: Array.from(state.extras),
+      extraQuantities: state.extraQuantities,
       currency: getActiveCurrency(),
       promo: state.promo,
     });
+
+  const formatExtraPrice = (amount, cur) => {
+    const val = Math.max(0, Math.round(Number(amount) || 0));
+    return cur === 'PLN' ? `${val.toLocaleString('pl-PL')} zł` : `${val.toLocaleString('tr-TR')} TL`;
+  };
 
   function syncSoundLabel() {
     const dict = getDict();
@@ -215,12 +227,48 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
 
   function renderExtras() {
     if (!el.extrasGrid) return;
-    const dict = getDict();
+    const lang = getLang();
     const cur = getActiveCurrency();
-    el.extrasGrid.innerHTML = EXTRAS.map((ex) => {
-      const active = state.extras.has(ex.id);
-      return `<button type="button" class="rx-extra-item${active ? ' is-active' : ''}" aria-pressed="${active}" data-extra-id="${ex.id}"><span class="rx-extra-item__name">${escapeHTML(dict.booking.extras[ex.id] || ex.id)}</span><span class="rx-extra-item__price rx-tabular">+${formatMoney(ex.price[cur], cur)}</span></button>`;
-    }).join('');
+    const list = getExtrasForCustomerType(state.customerType);
+    const badge = document.getElementById('extrasCountBadge');
+    if (badge) {
+      const unitWord = lang === 'en' ? 'OPTIONS' : lang === 'pl' ? 'OPCJI' : lang === 'de' ? 'OPTIONEN' : 'SEÇENEK';
+      badge.textContent = `${list.length} ${unitWord}`;
+    }
+
+    el.extrasGrid.innerHTML = list
+      .map((ex) => {
+        const active = state.extras.has(ex.id);
+        const label = ex.label?.[lang] || ex.label?.tr || ex.id;
+        const unit = ex.unit?.[lang] || ex.unit?.tr || '';
+        const qty = Math.min(12, Math.max(1, Number(state.extraQuantities[ex.id]) || 1));
+        const unitSuffix = ex.perUnitSuffix && unit ? `/${unit}` : '';
+        const priceStr = `${formatExtraPrice(ex.price[cur], cur)}${unitSuffix}`;
+        const oldPriceHtml =
+          ex.oldPrice && ex.oldPrice[cur]
+            ? `<span class="rx-extra-card__old">${escapeHTML(formatExtraPrice(ex.oldPrice[cur], cur))}</span>`
+            : '';
+        const counterHtml = ex.hasCounter
+          ? `<div class="rx-extra-card__counter" data-extra-counter="${ex.id}">
+              <button type="button" class="rx-extra-card__qty-btn" data-extra-qty-minus="${ex.id}" aria-label="${escapeHTML(label)} −">−</button>
+              <span class="rx-extra-card__qty-val rx-tabular">${qty} ${escapeHTML(unit)}</span>
+              <button type="button" class="rx-extra-card__qty-btn" data-extra-qty-plus="${ex.id}" aria-label="${escapeHTML(label)} +">+</button>
+            </div>`
+          : '';
+
+        return `
+          <div class="rx-extra-card${active ? ' is-active' : ''}" role="button" tabindex="0" aria-pressed="${active}" data-extra-id="${ex.id}">
+            <span class="rx-extra-card__check" aria-hidden="true">✓</span>
+            <span class="rx-extra-card__icon" aria-hidden="true">${ex.icon || '✨'}</span>
+            <span class="rx-extra-card__title">${escapeHTML(label)}</span>
+            <span class="rx-extra-card__pill rx-tabular">
+              <strong class="rx-extra-card__price">${escapeHTML(priceStr)}</strong>
+              ${oldPriceHtml}
+            </span>
+            ${counterHtml}
+          </div>`;
+      })
+      .join('');
   }
 
   function renderScents() {
@@ -312,11 +360,14 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     const stepObs = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((en) => en.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible?.target?.id) setActiveStep(visible.target.id);
+        if (visible?.target?.id) {
+          const mapped = visible.target.id === 'calcStep2' ? 'calcExtrasCard' : visible.target.id;
+          setActiveStep(mapped);
+        }
       },
       { rootMargin: '-25% 0px -45% 0px', threshold: [0.15, 0.5] },
     );
-    ['calcStep1', 'calcStep2', 'calcStep3'].forEach((id) => {
+    ['calcStep1', 'calcStep2', 'calcExtrasCard', 'calcStep3'].forEach((id) => {
       const node = document.getElementById(id);
       if (node) stepObs.observe(node);
     });
@@ -347,6 +398,11 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
         state.service = 'kurumsal';
         renderServiceChips();
       }
+      const allowedIds = new Set(getExtrasForCustomerType(state.customerType).map((x) => x.id));
+      state.extras.forEach((id) => {
+        if (!allowedIds.has(id)) state.extras.delete(id);
+      });
+      renderExtras();
       updateSummary();
     });
   });
@@ -401,14 +457,59 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
   });
 
   el.extrasGrid?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-extra-id]');
-    if (!btn) return;
+    const plusBtn = e.target.closest('[data-extra-qty-plus]');
+    if (plusBtn) {
+      e.stopPropagation();
+      audio.play();
+      const id = plusBtn.dataset.extraQtyPlus;
+      const curQty = Math.max(1, Number(state.extraQuantities[id]) || 1);
+      state.extraQuantities[id] = Math.min(12, curQty + 1);
+      state.extras.add(id);
+      renderExtras();
+      updateSummary();
+      return;
+    }
+
+    const minusBtn = e.target.closest('[data-extra-qty-minus]');
+    if (minusBtn) {
+      e.stopPropagation();
+      audio.play();
+      const id = minusBtn.dataset.extraQtyMinus;
+      const curQty = Math.max(1, Number(state.extraQuantities[id]) || 1);
+      if (curQty > 1) {
+        state.extraQuantities[id] = curQty - 1;
+      } else {
+        state.extras.delete(id);
+        state.extraQuantities[id] = 1;
+      }
+      renderExtras();
+      updateSummary();
+      return;
+    }
+
+    if (e.target.closest('[data-extra-counter]')) return;
+
+    const card = e.target.closest('[data-extra-id]');
+    if (!card) return;
     audio.play();
-    const id = btn.dataset.extraId;
-    if (state.extras.has(id)) state.extras.delete(id);
-    else state.extras.add(id);
+    const id = card.dataset.extraId;
+    if (state.extras.has(id)) {
+      state.extras.delete(id);
+    } else {
+      state.extras.add(id);
+      if (!state.extraQuantities[id]) state.extraQuantities[id] = 1;
+    }
     renderExtras();
     updateSummary();
+  });
+
+  el.extrasGrid?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.closest('button')) return;
+    const card = e.target.closest('[data-extra-id]');
+    if (!card) return;
+    e.preventDefault();
+    card.click();
   });
 
   el.scentChips?.addEventListener('click', (e) => {
@@ -551,6 +652,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       villa: state.villa,
       frequency: state.frequency,
       extras: Array.from(state.extras),
+      extraQuantities: { ...state.extraQuantities },
       scent: state.scent,
       petCare: state.petCare,
       babyCare: state.babyCare,

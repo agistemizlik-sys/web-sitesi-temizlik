@@ -388,11 +388,48 @@ export default function ExploreScreen({
             const tags = svc.tags[lang] || svc.tags.tr;
             const startPrice = formatMoney(svc.base[currency], currency);
             const imgSrc = MEDIA[`svc_${svc.id}`] || MEDIA.svc_standart;
+            const svcVideoMap = {
+              standart: MEDIA.vid_monalisa,
+              detayli: MEDIA.vid_astronaut,
+              tasinma: MEDIA.vid_victorian,
+              insaat: MEDIA.vid_knight,
+              kurumsal: MEDIA.vid_roman,
+              dezenfeksiyon: MEDIA.vid_samurai,
+            };
+            const vidAsset = svcVideoMap[svc.id];
+            const vidUri =
+              typeof vidAsset === 'string'
+                ? vidAsset
+                : vidAsset?.uri || vidAsset?.default || '';
+            const posterUri =
+              typeof imgSrc === 'string'
+                ? imgSrc
+                : imgSrc?.uri || imgSrc?.default || '';
 
             return (
               <View key={svc.id} style={styles.svcCard}>
                 <View style={styles.svcMediaWrap}>
                   <Image source={imgSrc} style={styles.svcImage} resizeMode="cover" />
+                  {Platform.OS === 'web' && vidUri
+                    ? React.createElement('video', {
+                        src: vidUri,
+                        poster: posterUri,
+                        autoPlay: true,
+                        muted: true,
+                        loop: true,
+                        playsInline: true,
+                        style: {
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          objectPosition: 'center 22%',
+                          pointerEvents: 'none',
+                        },
+                      })
+                    : null}
                   <View style={styles.svcPriceBadge}>
                     <Text style={styles.svcPriceText}>
                       {dict.services.fromLabel} {startPrice}

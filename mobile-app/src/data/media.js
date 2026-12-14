@@ -13,6 +13,15 @@ export const MEDIA = {
   svc_kurumsal: require('../../assets/media/card_kurumsal_bg.webp'),
   svc_dezenfeksiyon: require('../../assets/media/card_dezenfeksiyon_bg.webp'),
 
+  vid_monalisa: require('../../assets/media/monalisa.mp4'),
+  vid_astronaut: require('../../assets/media/astronaut.mp4'),
+  vid_samurai: require('../../assets/media/samurai.mp4'),
+  vid_victorian: require('../../assets/media/victorian.mp4'),
+  vid_knight: require('../../assets/media/knight.mp4'),
+  vid_roman: require('../../assets/media/roman.mp4'),
+  vid_gandalf: require('../../assets/media/gandalf.mp4'),
+  vid_grandmother: require('../../assets/media/grandmother.mp4'),
+
   city_Izmir: require('../../assets/media/izmir_landmark.webp'),
   city_Gaziantep: require('../../assets/media/gaziantep_landmark.webp'),
   city_Kocaeli: require('../../assets/media/kocaeli_landmark.webp'),

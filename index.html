@@ -496,7 +496,7 @@
               <span class="rx-calc-step__num">1</span>
               <span data-t="booking.stepTab1">Daire &amp; Sıklık</span>
             </button>
-            <button type="button" class="rx-calc-step" data-step-jump="calcStep2">
+            <button type="button" class="rx-calc-step" data-step-jump="calcExtrasCard">
               <span class="rx-calc-step__num">2</span>
               <span data-t="booking.stepTab2">Ek Hizmetler</span>
             </button>
@@ -525,7 +525,7 @@
             <!-- STEP 1: Service & Space (Framed Living Mona Lisa Video) -->
             <div class="rx-calc-card" id="calcStep1">
               <div class="rx-calc-card__bg" aria-hidden="true">
-                <video class="rx-calc-bg-video" data-src="/videos/monalisa.mp4" muted loop playsinline preload="none"></video>
+                <video class="rx-calc-bg-video" src="/videos/monalisa.mp4" autoplay muted loop playsinline preload="metadata"></video>
                 <div class="rx-calc-card__scrim"></div>
               </div>
               <div class="rx-calc-card__content">
@@ -582,25 +582,20 @@
               </div>
             </div>
 
-            <!-- STEP 2: Frequency, Extras & Scent (Framed Living Samurai Video) -->
+            <!-- STEP 2A: Frequency & Preferences (Framed Living Samurai Video) -->
             <div class="rx-calc-card" id="calcStep2">
               <div class="rx-calc-card__bg" aria-hidden="true">
-                <video class="rx-calc-bg-video" data-src="/videos/samurai.mp4" muted loop playsinline preload="none"></video>
+                <video class="rx-calc-bg-video" src="/videos/samurai.mp4" autoplay muted loop playsinline preload="metadata"></video>
                 <div class="rx-calc-card__scrim"></div>
               </div>
               <div class="rx-calc-card__content">
                 <div class="rx-card__head">
-                  <span class="rx-calc-card__title" data-t="booking.step2">02 · Periyot, Ekstralar &amp; Tercihler</span>
+                  <span class="rx-calc-card__title" data-t="booking.step2">02 · Periyot &amp; Tercihler</span>
                 </div>
 
                 <div class="rx-field">
                   <span class="rx-label" data-t="booking.freqLabel">Temizlik Sıklığı</span>
                   <div class="rx-freq-grid" id="frequencyGrid" role="radiogroup" aria-label="Temizlik sıklığı"></div>
-                </div>
-
-                <div class="rx-field">
-                  <span class="rx-label" data-t="booking.extrasLabel">İsteğe Bağlı Ekstra Hizmetler</span>
-                  <div class="rx-extras-grid" id="extrasGrid"></div>
                 </div>
 
                 <div class="rx-field">
@@ -621,10 +616,26 @@
               </div>
             </div>
 
+            <!-- STEP 2B: Extra Services Catalog (Iconic Living Astronaut Video!) -->
+            <div class="rx-calc-card rx-calc-card--extras" id="calcExtrasCard">
+              <div class="rx-calc-card__bg" aria-hidden="true">
+                <video class="rx-calc-bg-video" src="/videos/astronaut.mp4" autoplay muted loop playsinline preload="metadata"></video>
+                <div class="rx-calc-card__scrim"></div>
+              </div>
+              <div class="rx-calc-card__content">
+                <div class="rx-card__head">
+                  <span class="rx-calc-card__title" data-t="booking.extrasLabel">✦ İSTEĞE BAĞLI EKSTRA HİZMETLER</span>
+                  <span class="rx-calc-badge-gold" id="extrasCountBadge">19 SEÇENEK</span>
+                </div>
+
+                <div class="rx-extras-grid" id="extrasGrid"></div>
+              </div>
+            </div>
+
             <!-- STEP 3: Location, Schedule & Contact (Framed Living Victorian Video) -->
             <div class="rx-calc-card" id="calcStep3">
               <div class="rx-calc-card__bg" aria-hidden="true">
-                <video class="rx-calc-bg-video" data-src="/videos/victorian.mp4" muted loop playsinline preload="none"></video>
+                <video class="rx-calc-bg-video" src="/videos/victorian.mp4" autoplay muted loop playsinline preload="metadata"></video>
                 <div class="rx-calc-card__scrim"></div>
               </div>
               <div class="rx-calc-card__content">
@@ -719,7 +730,7 @@
           <aside class="rx-summary" aria-label="Rezervasyon fiyat özeti">
             <div class="rx-calc-summary-card">
               <div class="rx-calc-card__bg" aria-hidden="true">
-                <video class="rx-calc-bg-video" data-src="/videos/monalisa.mp4" muted loop playsinline preload="none"></video>
+                <video class="rx-calc-bg-video" src="/videos/monalisa.mp4" autoplay muted loop playsinline preload="metadata"></video>
                 <div class="rx-calc-summary__scrim"></div>
               </div>
 
@@ -815,30 +826,36 @@
           </aside>
         </div>
 
-        <!-- Booking Confirmation View (Hidden until submitted) -->
+        <!-- Booking Confirmation View (Hidden until submitted — Living Grandmother Video) -->
         <div class="rx-success-card" id="bookingSuccessCard" hidden aria-live="polite">
-          <span class="rx-badge rx-badge--sage">● ONAYLANDI</span>
-          <h3 class="rx-h2" data-t="booking.successTitle">Rezervasyonunuz Alındı</h3>
-          <p class="rx-lead" data-t="booking.successDesc">
-            Ekibimiz seçtiğiniz saat aralığı için planlamayı başlattı. Aşağıdaki kod ile siparişinizi dilediğiniz an takip edebilirsiniz.
-          </p>
-          <p class="rx-zone-alert" id="successZoneNotice" hidden></p>
-
-          <div class="rx-success-code">
-            <div>
-              <span class="rx-mono rx-calc-dim" data-t="booking.successCodeLabel">Sipariş Kodu</span>
-              <strong class="rx-mono rx-calc-gold" id="successOrderCode">RLX-2026-0000</strong>
-            </div>
-            <button type="button" class="rx-btn rx-btn--line rx-btn--sm" id="copyOrderCodeBtn" data-t="booking.successCopy">KOPYALA</button>
+          <div class="rx-calc-card__bg" aria-hidden="true">
+            <video class="rx-calc-bg-video" src="/videos/grandmother.mp4" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="rx-calc-card__scrim"></div>
           </div>
+          <div class="rx-calc-card__content">
+            <span class="rx-badge rx-badge--sage">● ONAYLANDI</span>
+            <h3 class="rx-h2" data-t="booking.successTitle">Rezervasyonunuz Alındı</h3>
+            <p class="rx-lead" data-t="booking.successDesc">
+              Ekibimiz seçtiğiniz saat aralığı için planlamayı başlattı. Aşağıdaki kod ile siparişinizi dilediğiniz an takip edebilirsiniz.
+            </p>
+            <p class="rx-zone-alert" id="successZoneNotice" hidden></p>
 
-          <div class="rx-success-details" id="successOrderDetails"></div>
+            <div class="rx-success-code">
+              <div>
+                <span class="rx-mono rx-calc-dim" data-t="booking.successCodeLabel">Sipariş Kodu</span>
+                <strong class="rx-mono rx-calc-gold" id="successOrderCode">RLX-2026-0000</strong>
+              </div>
+              <button type="button" class="rx-btn rx-btn--line rx-btn--sm" id="copyOrderCodeBtn" data-t="booking.successCopy">KOPYALA</button>
+            </div>
 
-          <div class="rx-success-actions">
-            <a href="#" class="rx-calc-submit-btn" id="successWaLink" target="_blank" rel="noopener noreferrer" data-t="booking.successWa">WHATSAPP İLE ONAYLA</a>
-            <button type="button" class="rx-btn rx-btn--line" id="successCalBtn" data-t="booking.successCal">TAKVİME EKLE (.ICS)</button>
-            <button type="button" class="rx-btn rx-btn--line" id="successTrackBtn" data-t="booking.successTrack">CANLI TAKİPTE GÖR</button>
-            <button type="button" class="rx-btn rx-btn--text" id="successNewBtn" data-t="booking.successNew">YENİ REZERVASYON</button>
+            <div class="rx-success-details" id="successOrderDetails"></div>
+
+            <div class="rx-success-actions">
+              <a href="#" class="rx-calc-submit-btn" id="successWaLink" target="_blank" rel="noopener noreferrer" data-t="booking.successWa">WHATSAPP İLE ONAYLA</a>
+              <button type="button" class="rx-btn rx-btn--line" id="successCalBtn" data-t="booking.successCal">TAKVİME EKLE (.ICS)</button>
+              <button type="button" class="rx-btn rx-btn--line" id="successTrackBtn" data-t="booking.successTrack">CANLI TAKİPTE GÖR</button>
+              <button type="button" class="rx-btn rx-btn--text" id="successNewBtn" data-t="booking.successNew">YENİ REZERVASYON</button>
+            </div>
           </div>
         </div>
       </div>
