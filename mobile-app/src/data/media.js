@@ -1,0 +1,25 @@
+export const MEDIA = {
+  heroPoster: require('../../assets/media/hero_walkthrough_poster.webp'),
+  roomFoyer: require('../../assets/media/f_001.webp'),
+  roomLiving: require('../../assets/media/f_040.webp'),
+  roomGallery: require('../../assets/media/f_080.webp'),
+  roomTerrace: require('../../assets/media/f_120.webp'),
+
+  svc_standart: require('../../assets/media/card_standart_bg.webp'),
+  svc_detayli: require('../../assets/media/card_detayli_bg.webp'),
+  svc_tasinma: require('../../assets/media/card_tasinma_bg.webp'),
+  svc_insaat: require('../../assets/media/card_insaat_bg.webp'),
+  svc_kurumsal: require('../../assets/media/card_kurumsal_bg.webp'),
+  svc_dezenfeksiyon: require('../../assets/media/card_dezenfeksiyon_bg.webp'),
+
+  city_Istanbul: require('../../assets/media/istanbul_landmark.webp'),
+  city_Ankara: require('../../assets/media/ankara_landmark.webp'),
+  city_Izmir: require('../../assets/media/izmir_landmark.webp'),
+  city_Antalya: require('../../assets/media/antalya_landmark.webp'),
+  city_Bursa: require('../../assets/media/bursa_landmark.webp'),
+  city_Kocaeli: require('../../assets/media/kocaeli_landmark.webp'),
+  city_Sakarya: require('../../assets/media/sakarya_landmark.webp'),
+  city_Balikesir: require('../../assets/media/balikesir_landmark.webp'),
+  city_Samsun: require('../../assets/media/samsun_landmark.webp'),
+  city_Warszawa: require('../../assets/media/warszawa_landmark.webp'),
+};
