@@ -692,7 +692,7 @@ export default function ExploreScreen({
               tasinma: MEDIA.vid_victorian,
               insaat: MEDIA.vid_knight,
               kurumsal: MEDIA.vid_roman,
-              dezenfeksiyon: MEDIA.vid_samurai,
+              dezenfeksiyon: MEDIA.vid_cowboy,
             };
             const vidAsset = svcVideoMap[svc.id];
             const vidUri =

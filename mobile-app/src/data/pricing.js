@@ -93,7 +93,7 @@ export const SERVICES = {
     id: 'dezenfeksiyon',
     index: '06',
     image: '/images/card_dezenfeksiyon_bg.webp',
-    video: '/videos/samurai.mp4',
+    video: '/videos/cowboy.mp4',
     base: { TRY: 2200, PLN: 259 },
     perRoom: { TRY: 300, PLN: 40 },
     perBath: { TRY: 250, PLN: 35 },
