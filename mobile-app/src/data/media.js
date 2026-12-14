@@ -21,6 +21,7 @@ export const MEDIA = {
   vid_gandalf: require('../../assets/media/gandalf.mp4'),
   vid_grandmother: require('../../assets/media/grandmother.mp4'),
   vid_cowboy: require('../../assets/media/cowboy.mp4'),
+  vid_viking: require('../../assets/media/viking.mp4'),
 
   city_Izmir: require('../../assets/media/izmir_landmark.webp'),
   city_Gaziantep: require('../../assets/media/gaziantep_landmark.webp'),

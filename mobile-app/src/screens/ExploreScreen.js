@@ -656,8 +656,8 @@ export default function ExploreScreen({
             const svcVideoMap = {
               standart: MEDIA.vid_monalisa,
               detayli: MEDIA.vid_astronaut,
-              tasinma: MEDIA.vid_victorian,
-              insaat: MEDIA.vid_knight,
+              tasinma: MEDIA.vid_knight,
+              insaat: MEDIA.vid_viking,
               kurumsal: MEDIA.vid_roman,
               dezenfeksiyon: MEDIA.vid_cowboy,
             };
