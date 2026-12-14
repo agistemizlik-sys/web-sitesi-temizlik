@@ -50,11 +50,11 @@ export function DrawerModal({
 
   const links = [
     { num: '01', label: dict.nav.tour, action: () => onNavigate('explore', 'top') },
-    { num: '02', label: dict.nav.services, action: () => onNavigate('explore', 'services') },
-    { num: '03', label: dict.nav.concierge, action: () => onNavigate('track', 'top') },
-    { num: '04', label: dict.nav.calc, action: () => onNavigate('calc', 'top') },
-    { num: '05', label: dict.nav.packages, action: () => onNavigate('explore', 'packages') },
-    { num: '06', label: dict.nav.cities, action: () => onNavigate('explore', 'cities') },
+    { num: '02', label: dict.nav.cities, action: () => onNavigate('explore', 'cities') },
+    { num: '03', label: dict.nav.services, action: () => onNavigate('explore', 'services') },
+    { num: '04', label: dict.nav.concierge, action: () => onNavigate('track', 'top') },
+    { num: '05', label: dict.nav.calc, action: () => onNavigate('calc', 'top') },
+    { num: '06', label: dict.nav.packages, action: () => onNavigate('explore', 'packages') },
     { num: '07', label: dict.nav.faq, action: () => onNavigate('explore', 'faq') },
     { num: '08', label: dict.nav.contact, action: () => onNavigate('explore', 'contact') },
   ];

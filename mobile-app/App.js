@@ -57,7 +57,7 @@ function AppShell() {
   });
 
   const [booking, setBooking] = useState(() => {
-    const initialCity = getCityById(lang === 'pl' ? 'Warszawa' : 'Istanbul');
+    const initialCity = getCityById(lang === 'pl' ? 'Warszawa' : 'Izmir');
     return {
       customerType: 'personal',
       service: 'standart',
@@ -172,11 +172,11 @@ function AppShell() {
     setLang(nextLang);
     storageSet(STORAGE_KEYS.lang, nextLang);
 
-    // Mirror web logic: PL -> Warszawa (PLN), switching away from PL resets Warszawa -> Istanbul (TRY)
-    if (nextLang === 'pl' && booking.cityId !== 'Warszawa') {
+    // Mirror web logic: PL -> Warszawa (PLN), switching away from PL resets PL cities -> Izmir (TRY)
+    if (nextLang === 'pl' && booking.cityId !== 'Warszawa' && booking.cityId !== 'Krakow') {
       handleSelectCity('Warszawa', true);
-    } else if (nextLang !== 'pl' && booking.cityId === 'Warszawa') {
-      handleSelectCity('Istanbul', true);
+    } else if (nextLang !== 'pl' && (booking.cityId === 'Warszawa' || booking.cityId === 'Krakow')) {
+      handleSelectCity('Izmir', true);
     }
     const nextUi = EXTRA_UI_COPY[nextLang] || EXTRA_UI_COPY.tr;
     showToast(`${nextUi.langSwitched}: ${nextLang.toUpperCase()}`, 'info');
@@ -274,6 +274,9 @@ function AppShell() {
             onSelectPackage={(freqId) => {
               updateBooking({ frequency: freqId });
               setActiveTab('calc');
+            }}
+            onSelectCountry={(countryCode) => {
+              handleSelectCity(countryCode === 'PL' ? 'Warszawa' : 'Izmir', true);
             }}
             onSelectCity={(cityId) => {
               handleSelectCity(cityId);

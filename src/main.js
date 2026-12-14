@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { SERVICES, formatMoney } from './js/data/pricing.js';
-import { CITIES, COMPANY, formatCityEta } from './js/data/cities.js';
+import { COUNTRIES, CITIES, COMPANY, formatCityEta } from './js/data/cities.js';
 import { TRANSLATIONS, getDict } from './js/data/translations.js';
 import { initAttribution, trackConversion } from './js/tracking.js';
 import { escapeHTML, showToast, openModal, closeModal, initUiShell } from './js/modules/ui.js';
@@ -155,12 +155,42 @@ function bootstrap() {
       .join('');
   }
 
+  // Render 3-Country Selector Cards (TR Active, PL Active, DE Inactive)
+  function renderCountries() {
+    const grid = document.getElementById('countryCardsGrid');
+    if (!grid) return;
+    grid.innerHTML = COUNTRIES.map((country) => {
+      const isSelected = country.active && country.id === activeCountryTab;
+      const name = country.name[currentLang] || country.name.tr;
+      const hint = country.citiesHint[currentLang] || country.citiesHint.tr;
+      const status = country.status[currentLang] || country.status.tr;
+      return `
+        <button
+          type="button"
+          class="rx-country-card${isSelected ? ' is-active' : ''}${country.active ? '' : ' is-inactive'}"
+          role="tab"
+          aria-selected="${isSelected}"
+          ${country.active ? `data-country-tab="${country.id}"` : 'disabled aria-disabled="true"'}
+        >
+          <div class="rx-country-card__top">
+            <span class="rx-country-card__code">${escapeHTML(country.code)}</span>
+            <span class="rx-badge ${country.active ? 'rx-badge--sage' : 'rx-badge--muted'}">
+              ${country.active ? '' : '🔒 '}${escapeHTML(status)}
+            </span>
+          </div>
+          <strong class="rx-country-card__name">${escapeHTML(name)}</strong>
+          <span class="rx-country-card__hint">${escapeHTML(hint)}</span>
+        </button>`;
+    }).join('');
+  }
+
   // Render Active Cities
   function renderCities() {
     const grid = document.getElementById('citiesGrid');
     if (!grid) return;
     const dict = getCurrentDict();
     const list = CITIES.filter((c) => c.country === activeCountryTab);
+    grid.classList.toggle('rx-cities-grid--two', list.length === 2);
     grid.innerHTML = list
       .map(
         (city) => `
@@ -205,11 +235,7 @@ function bootstrap() {
   let bookingCtrl = {};
 
   function syncCountryTabsUi() {
-    document.querySelectorAll('[data-country-tab]').forEach((b) => {
-      const active = b.dataset.countryTab === activeCountryTab;
-      b.classList.toggle('is-active', active);
-      b.setAttribute('aria-selected', String(active));
-    });
+    renderCountries();
   }
 
   function applyLanguage(nextLang) {
@@ -238,12 +264,15 @@ function bootstrap() {
     getLang,
     getDict: getCurrentDict,
     onLanguageChange: (lang) => {
+      const currentCity = bookingCtrl?.getCityId?.();
       if (lang === 'pl') {
         activeCountryTab = 'PL';
-        bookingCtrl?.selectCity?.('Warszawa', { scroll: false, silent: true });
-      } else if (lang === 'tr' && bookingCtrl?.getCityId?.() === 'Warszawa') {
+        if (currentCity !== 'Warszawa' && currentCity !== 'Krakow') {
+          bookingCtrl?.selectCity?.('Warszawa', { scroll: false, silent: true });
+        }
+      } else if (lang !== 'pl' && (currentCity === 'Warszawa' || currentCity === 'Krakow')) {
         activeCountryTab = 'TR';
-        bookingCtrl?.selectCity?.('Istanbul', { scroll: false, silent: true });
+        bookingCtrl?.selectCity?.('Izmir', { scroll: false, silent: true });
       }
       applyLanguage(lang);
     },
@@ -269,16 +298,15 @@ function bootstrap() {
     if (btn) bookingCtrl.selectFrequency(btn.dataset.pickFreq);
   });
 
-  document.querySelectorAll('[data-country-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeCountryTab = btn.dataset.countryTab === 'PL' ? 'PL' : 'TR';
-      document.querySelectorAll('[data-country-tab]').forEach((b) => {
-        const active = b.dataset.countryTab === activeCountryTab;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-      renderCities();
-    });
+  document.getElementById('countryCardsGrid')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-country-tab]');
+    if (!btn) return;
+    activeCountryTab = btn.dataset.countryTab === 'PL' ? 'PL' : 'TR';
+    const nextDefaultCity = activeCountryTab === 'PL' ? 'Warszawa' : 'Izmir';
+    bookingCtrl?.selectCity?.(nextDefaultCity, { scroll: false, silent: true });
+    renderCountries();
+    renderCities();
+    renderServices();
   });
 
   document.getElementById('citiesGrid')?.addEventListener('click', (e) => {

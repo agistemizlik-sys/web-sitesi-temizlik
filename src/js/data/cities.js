@@ -1,5 +1,6 @@
 // ============================================================================
-// RELAXAX — Şehirler, İlçeler, İletişim ve 48 Nokta Protokolü (Tek Kaynak)
+// RELAXAX — Ülkeler, Şehirler, İlçeler, İletişim ve 48 Nokta Protokolü (Tek Kaynak)
+// Türkiye (İzmir, Gaziantep, Kocaeli) · Polonya (Varşova, Krakov) · Almanya (İnaktif)
 // ============================================================================
 
 export const COMPANY = {
@@ -10,108 +11,97 @@ export const COMPANY = {
   phoneTel: '+905466479004',
   whatsappDigits: '905466479004',
   workingHours: '08:00 – 22:00',
-  addressTR: 'Bağdat Caddesi No: 142, Kadıköy / İstanbul',
-  addressPL: 'ul. Mokotowska 49, 00-542 Warszawa',
+  addressTR: 'İzmir · Gaziantep · Kocaeli Operasyon Merkezleri',
+  addressPL: 'ul. Mokotowska 49, 00-542 Warszawa · Kraków',
 };
 
 export function buildWhatsAppUrl(message) {
   return `https://wa.me/${COMPANY.whatsappDigits}?text=${encodeURIComponent(message)}`;
 }
 
+export const COUNTRIES = [
+  {
+    id: 'TR',
+    active: true,
+    currency: 'TRY',
+    code: 'TR',
+    name: { tr: 'Türkiye', en: 'Turkey', pl: 'Turcja', de: 'Türkei' },
+    citiesHint: {
+      tr: 'İzmir · Gaziantep · Kocaeli',
+      en: 'Izmir · Gaziantep · Kocaeli',
+      pl: 'Izmir · Gaziantep · Kocaeli',
+      de: 'Izmir · Gaziantep · Kocaeli',
+    },
+    status: { tr: 'AKTİF · 3 ŞEHİR', en: 'ACTIVE · 3 CITIES', pl: 'AKTYWNE · 3 MIASTA', de: 'AKTIV · 3 STÄDTE' },
+  },
+  {
+    id: 'PL',
+    active: true,
+    currency: 'PLN',
+    code: 'PL',
+    name: { tr: 'Polonya', en: 'Poland', pl: 'Polska', de: 'Polen' },
+    citiesHint: {
+      tr: 'Varşova · Krakov',
+      en: 'Warsaw · Krakow',
+      pl: 'Warszawa · Kraków',
+      de: 'Warschau · Krakau',
+    },
+    status: { tr: 'AKTİF · 2 ŞEHİR', en: 'ACTIVE · 2 CITIES', pl: 'AKTYWNE · 2 MIASTA', de: 'AKTIV · 2 STÄDTE' },
+  },
+  {
+    id: 'DE',
+    active: false,
+    currency: 'EUR',
+    code: 'DE',
+    name: { tr: 'Almanya', en: 'Germany', pl: 'Niemcy', de: 'Deutschland' },
+    citiesHint: {
+      tr: 'Çok yakında açılıyor',
+      en: 'Launching soon',
+      pl: 'Wkrótce otwarcie',
+      de: 'Demnächst verfügbar',
+    },
+    status: { tr: 'İNAKTİF · YAKINDA', en: 'INACTIVE · SOON', pl: 'NIEAKTYWNE · WKRÓTCE', de: 'INAKTIV · BALD' },
+  },
+];
+
 export const CITIES = [
-  {
-    id: 'Istanbul',
-    country: 'TR',
-    currency: 'TRY',
-    name: { tr: 'İstanbul', en: 'Istanbul', pl: 'Stambuł', de: 'Istanbul' },
-    region: { tr: 'Marmara', en: 'Marmara', pl: 'Marmara', de: 'Marmara' },
-    eta: '18 dk',
-    image: '/images/istanbul_landmark.webp',
-    districts: [
-      'Kadıköy', 'Beşiktaş', 'Şişli', 'Sarıyer', 'Üsküdar', 'Bakırköy',
-      'Ataşehir', 'Beykoz', 'Beyoğlu', 'Maltepe', 'Kartal', 'Başakşehir',
-      'Zeytinburnu', 'Eyüpsultan', 'Pendik', 'Çekmeköy',
-    ],
-  },
-  {
-    id: 'Ankara',
-    country: 'TR',
-    currency: 'TRY',
-    name: { tr: 'Ankara', en: 'Ankara', pl: 'Ankara', de: 'Ankara' },
-    region: { tr: 'İç Anadolu', en: 'Central Anatolia', pl: 'Anatolia Środkowa', de: 'Zentralanatolien' },
-    eta: '22 dk',
-    image: '/images/ankara_landmark.webp',
-    districts: ['Çankaya', 'Yenimahalle', 'Gölbaşı', 'Etimesgut', 'Keçiören', 'Mamak', 'Sincan', 'Pursaklar'],
-  },
   {
     id: 'Izmir',
     country: 'TR',
     currency: 'TRY',
     name: { tr: 'İzmir', en: 'Izmir', pl: 'Izmir', de: 'Izmir' },
-    region: { tr: 'Ege', en: 'Aegean', pl: 'Morze Egejskie', de: 'Ägäis' },
+    region: { tr: 'Türkiye · Ege', en: 'Turkey · Aegean', pl: 'Turcja · Morze Egejskie', de: 'Türkei · Ägäis' },
     eta: '20 dk',
     image: '/images/izmir_landmark.webp',
-    districts: ['Karşıyaka', 'Bornova', 'Konak', 'Urla', 'Narlıdere', 'Güzelbahçe', 'Buca', 'Çiğli', 'Bayraklı', 'Çeşme'],
+    districts: [
+      'Karşıyaka', 'Bornova', 'Konak', 'Urla', 'Narlıdere',
+      'Güzelbahçe', 'Buca', 'Çiğli', 'Bayraklı', 'Çeşme',
+    ],
   },
   {
-    id: 'Antalya',
+    id: 'Gaziantep',
     country: 'TR',
     currency: 'TRY',
-    name: { tr: 'Antalya', en: 'Antalya', pl: 'Antalya', de: 'Antalya' },
-    region: { tr: 'Akdeniz', en: 'Mediterranean', pl: 'Morze Śródziemne', de: 'Mittelmeer' },
-    eta: '24 dk',
-    image: '/images/antalya_landmark.webp',
-    districts: ['Muratpaşa', 'Konyaaltı', 'Kepez', 'Döşemealtı', 'Aksu', 'Alanya', 'Kaş', 'Kemer'],
-  },
-  {
-    id: 'Bursa',
-    country: 'TR',
-    currency: 'TRY',
-    name: { tr: 'Bursa', en: 'Bursa', pl: 'Bursa', de: 'Bursa' },
-    region: { tr: 'Marmara', en: 'Marmara', pl: 'Marmara', de: 'Marmara' },
-    eta: '24 dk',
-    image: '/images/bursa_landmark.webp',
-    districts: ['Nilüfer', 'Osmangazi', 'Yıldırım', 'Mudanya', 'Gemlik', 'İnegöl'],
+    name: { tr: 'Gaziantep', en: 'Gaziantep', pl: 'Gaziantep', de: 'Gaziantep' },
+    region: {
+      tr: 'Türkiye · Güneydoğu Anadolu',
+      en: 'Turkey · Southeastern Anatolia',
+      pl: 'Turcja · Anatolia Południowo-Wschodnia',
+      de: 'Türkei · Südostanatolien',
+    },
+    eta: '22 dk',
+    image: '/images/gaziantep_landmark.webp',
+    districts: ['Şehitkamil', 'Şahinbey', 'İbrahimli', 'Karataş', 'Oğuzeli', 'Nizip'],
   },
   {
     id: 'Kocaeli',
     country: 'TR',
     currency: 'TRY',
     name: { tr: 'Kocaeli', en: 'Kocaeli', pl: 'Kocaeli', de: 'Kocaeli' },
-    region: { tr: 'Marmara', en: 'Marmara', pl: 'Marmara', de: 'Marmara' },
-    eta: '25 dk',
+    region: { tr: 'Türkiye · Marmara', en: 'Turkey · Marmara', pl: 'Turcja · Marmara', de: 'Türkei · Marmara' },
+    eta: '24 dk',
     image: '/images/kocaeli_landmark.webp',
     districts: ['İzmit', 'Kuruçeşme', 'Derince', 'Yarımca (Körfez)', 'Hereke'],
-  },
-  {
-    id: 'Sakarya',
-    country: 'TR',
-    currency: 'TRY',
-    name: { tr: 'Sakarya', en: 'Sakarya', pl: 'Sakarya', de: 'Sakarya' },
-    region: { tr: 'Marmara', en: 'Marmara', pl: 'Marmara', de: 'Marmara' },
-    eta: '26 dk',
-    image: '/images/sakarya_landmark.webp',
-    districts: ['Serdivan', 'Adapazarı', 'Sapanca', 'Erenler', 'Arifiye', 'Karasu'],
-  },
-  {
-    id: 'Balikesir',
-    country: 'TR',
-    currency: 'TRY',
-    name: { tr: 'Balıkesir', en: 'Balikesir', pl: 'Balıkesir', de: 'Balıkesir' },
-    region: { tr: 'Ege', en: 'Aegean', pl: 'Morze Egejskie', de: 'Ägäis' },
-    eta: '28 dk',
-    image: '/images/balikesir_landmark.webp',
-    districts: ['Altıeylül', 'Karesi', 'Edremit', 'Ayvalık', 'Bandırma', 'Burhaniye'],
-  },
-  {
-    id: 'Samsun',
-    country: 'TR',
-    currency: 'TRY',
-    name: { tr: 'Samsun', en: 'Samsun', pl: 'Samsun', de: 'Samsun' },
-    region: { tr: 'Karadeniz', en: 'Black Sea', pl: 'Morze Czarne', de: 'Schwarzes Meer' },
-    eta: '25 dk',
-    image: '/images/samsun_landmark.webp?v=2',
-    districts: ['Atakum', 'İlkadım', 'Canik', 'Tekkeköy', 'Bafra'],
   },
   {
     id: 'Warszawa',
@@ -127,10 +117,37 @@ export const CITIES = [
       'Białołęka', 'Targówek', 'Włochy', 'Wawer', 'Piaseczno',
     ],
   },
+  {
+    id: 'Krakow',
+    country: 'PL',
+    currency: 'PLN',
+    name: { tr: 'Krakov', en: 'Krakow', pl: 'Kraków', de: 'Krakau' },
+    region: {
+      tr: 'Polonya · Küçük Polonya',
+      en: 'Poland · Lesser Poland',
+      pl: 'Polska · Małopolska',
+      de: 'Polen · Kleinpolen',
+    },
+    eta: '22 min',
+    image: '/images/krakow_landmark.webp',
+    districts: [
+      'Stare Miasto', 'Kazimierz', 'Podgórze', 'Grzegórzki', 'Krowodrza',
+      'Zwierzyniec', 'Dębniki', 'Bronowice', 'Prądnik Biały', 'Prądnik Czerwony',
+    ],
+  },
 ];
 
 export function getCityById(id) {
-  return CITIES.find((c) => c.id.toLowerCase() === String(id || '').toLowerCase()) || CITIES[0];
+  const norm = String(id || '').toLowerCase();
+  return (
+    CITIES.find(
+      (c) =>
+        c.id.toLowerCase() === norm ||
+        (norm === 'antep' && c.id === 'Gaziantep') ||
+        (norm === 'warsaw' && c.id === 'Warszawa') ||
+        (norm === 'kraków' && c.id === 'Krakow'),
+    ) || CITIES[0]
+  );
 }
 
 export function formatCityEta(city, lang = 'tr') {

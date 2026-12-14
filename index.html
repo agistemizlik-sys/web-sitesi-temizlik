@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RELAXAX — Mimari Hassasiyette Lüks Ev &amp; Ofis Temizliği</title>
-  <meta name="description" content="HEPA-14 filtrasyon, 140°C buhar teknolojisi, 48 nokta dijital hijyen protokolü ve canlı ekip takibi ile Türkiye’nin 9 şehrinde ve Varşova’da ayrıcalıklı temizlik." />
+  <meta name="description" content="HEPA-14 filtrasyon, 140°C buhar teknolojisi, 48 nokta dijital hijyen protokolü ve canlı ekip takibi ile İzmir, Gaziantep, Kocaeli, Varşova ve Krakov’da ayrıcalıklı temizlik." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="author" content="RELAXAX" />
   <meta name="theme-color" content="#f7f4ee" />
@@ -88,16 +88,11 @@
           }
         ],
         "areaServed": [
-          {"@type": "City", "name": "İstanbul"},
-          {"@type": "City", "name": "Ankara"},
           {"@type": "City", "name": "İzmir"},
-          {"@type": "City", "name": "Antalya"},
-          {"@type": "City", "name": "Bursa"},
+          {"@type": "City", "name": "Gaziantep"},
           {"@type": "City", "name": "Kocaeli"},
-          {"@type": "City", "name": "Sakarya"},
-          {"@type": "City", "name": "Balıkesir"},
-          {"@type": "City", "name": "Samsun"},
-          {"@type": "City", "name": "Warszawa"}
+          {"@type": "City", "name": "Warszawa"},
+          {"@type": "City", "name": "Kraków"}
         ],
         "hasOfferCatalog": {
           "@type": "OfferCatalog",
@@ -154,11 +149,11 @@
 
       <nav class="rx-nav" aria-label="Ana gezinme">
         <a href="#ev-turu" data-t="nav.tour">Ev Turu</a>
+        <a href="#sehirler" data-t="nav.cities">Şehirler</a>
         <a href="#hizmetler" data-t="nav.services">Hizmetler</a>
         <a href="#canli-akis" data-t="nav.concierge">Canlı Takip</a>
         <a href="#hesapla" data-t="nav.calc">Fiyat Hesapla</a>
         <a href="#paketler" data-t="nav.packages">Paketler</a>
-        <a href="#sehirler" data-t="nav.cities">Şehirler</a>
         <a href="#sss" data-t="nav.faq">SSS</a>
       </nav>
 
@@ -309,7 +304,28 @@
     </section>
 
     <!-- ==================================================================== -->
-    <!-- 01 · HİZMETLERİMİZ (Editorial Obsidian Cards)                        -->
+    <!-- 01 · ÜLKE & ŞEHİR SEÇİMİ (Türkiye · Polonya · Almanya [İnaktif])     -->
+    <!-- ==================================================================== -->
+    <section class="rx-sec rx-sec--alt" id="sehirler" aria-labelledby="citiesHeading">
+      <div class="rx-wrap">
+        <div class="rx-sec__head">
+          <span class="rx-sec__num" data-t="cities.num">01</span>
+          <h2 class="rx-h2" id="citiesHeading">
+            <span data-t="cities.title">Ülke ve şehir</span>
+            <em data-t="cities.titleEm">seçin.</em>
+          </h2>
+          <p class="rx-lead" data-t="cities.lead">
+            Türkiye’de İzmir, Gaziantep ve Kocaeli; Polonya’da Varşova ve Krakov’da aktifiz. Almanya operasyonumuz çok yakında.
+          </p>
+        </div>
+
+        <div class="rx-country-grid" id="countryCardsGrid" role="tablist" aria-label="Ülke seçimi"></div>
+        <div class="rx-cities-grid" id="citiesGrid"></div>
+      </div>
+    </section>
+
+    <!-- ==================================================================== -->
+    <!-- 02 · HİZMETLERİMİZ (Editorial Alabaster Cards)                       -->
     <!-- ==================================================================== -->
     <section class="rx-sec" id="hizmetler" aria-labelledby="servicesHeading">
       <div class="rx-wrap">
@@ -874,31 +890,6 @@
         </div>
 
         <div class="rx-plans" id="packagesGrid"></div>
-      </div>
-    </section>
-
-    <!-- ==================================================================== -->
-    <!-- 05 · HİZMET AĞIMIZ (Active Turkey & Poland Cities)                   -->
-    <!-- ==================================================================== -->
-    <section class="rx-sec" id="sehirler" aria-labelledby="citiesHeading">
-      <div class="rx-wrap">
-        <div class="rx-sec__head">
-          <span class="rx-sec__num" data-t="cities.num">05</span>
-          <h2 class="rx-h2" id="citiesHeading">
-            <span data-t="cities.title">Hizmet</span>
-            <em data-t="cities.titleEm">ağımız.</em>
-          </h2>
-          <p class="rx-lead" data-t="cities.lead">
-            Türkiye’nin 9 büyük şehrinde ve Polonya’nın başkenti Varşova’da kendi eğitimli uzman ekiplerimizle yanınızdayız.
-          </p>
-        </div>
-
-        <div class="rx-seg rx-seg--sm" role="tablist" aria-label="Ülke seçimi">
-          <button type="button" class="rx-seg__btn is-active" role="tab" aria-selected="true" data-country-tab="TR" data-t="cities.tabTR">TÜRKİYE · 9 ŞEHİR</button>
-          <button type="button" class="rx-seg__btn" role="tab" aria-selected="false" data-country-tab="PL" data-t="cities.tabPL">POLONYA · VARŞOVA</button>
-        </div>
-
-        <div class="rx-cities-grid" id="citiesGrid"></div>
       </div>
     </section>
 

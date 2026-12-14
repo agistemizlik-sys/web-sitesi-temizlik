@@ -12,14 +12,9 @@ export const MEDIA = {
   svc_kurumsal: require('../../assets/media/card_kurumsal_bg.webp'),
   svc_dezenfeksiyon: require('../../assets/media/card_dezenfeksiyon_bg.webp'),
 
-  city_Istanbul: require('../../assets/media/istanbul_landmark.webp'),
-  city_Ankara: require('../../assets/media/ankara_landmark.webp'),
   city_Izmir: require('../../assets/media/izmir_landmark.webp'),
-  city_Antalya: require('../../assets/media/antalya_landmark.webp'),
-  city_Bursa: require('../../assets/media/bursa_landmark.webp'),
+  city_Gaziantep: require('../../assets/media/gaziantep_landmark.webp'),
   city_Kocaeli: require('../../assets/media/kocaeli_landmark.webp'),
-  city_Sakarya: require('../../assets/media/sakarya_landmark.webp'),
-  city_Balikesir: require('../../assets/media/balikesir_landmark.webp'),
-  city_Samsun: require('../../assets/media/samsun_landmark.webp'),
   city_Warszawa: require('../../assets/media/warszawa_landmark.webp'),
+  city_Krakow: require('../../assets/media/krakow_landmark.webp'),
 };

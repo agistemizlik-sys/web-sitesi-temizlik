@@ -220,7 +220,7 @@ export default function LiveTrackScreen({
                       <Text style={styles.orderCodeMono}>{order.orderCode || order.code}</Text>
                       <Text style={styles.orderSub}>
                         {order.service || dict.services.items.standart.title} ·{' '}
-                        {order.city || 'İstanbul'}
+                        {order.city || 'İzmir'}
                       </Text>
                     </View>
                     <View

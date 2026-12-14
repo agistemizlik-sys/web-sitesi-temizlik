@@ -22,11 +22,12 @@ import {
   Clock,
   Mail,
   Phone,
+  Lock,
 } from 'lucide-react-native';
 import { COLORS, FONTS, RADII, SHADOWS } from '../theme';
 import { MEDIA } from '../data/media';
 import { SERVICES, formatMoney } from '../data/pricing';
-import { CITIES, COMPANY, WALKTHROUGH_STOPS, formatCityEta, buildWhatsAppUrl } from '../data/cities';
+import { COUNTRIES, CITIES, COMPANY, WALKTHROUGH_STOPS, formatCityEta, buildWhatsAppUrl } from '../data/cities';
 import { copyToClipboard, openExternalUrl } from '../utils/api';
 
 const HERO_IMAGES = {
@@ -45,6 +46,7 @@ export default function ExploreScreen({
   onClearScrollTarget,
   onSelectService,
   onSelectPackage,
+  onSelectCountry,
   onSelectCity,
   onGoCalculator,
   onOpenVip,
@@ -232,7 +234,147 @@ export default function ExploreScreen({
         <Text style={styles.manifestoFoot}>{dict.manifesto.foot}</Text>
       </View>
 
-      {/* 3. 01 SERVICES */}
+      {/* 2B. 01 COUNTRY & ACTIVE CITIES (TR: Izmir, Gaziantep, Kocaeli | PL: Warsaw, Krakow | DE: Inactive) */}
+      <View
+        style={styles.sectionBlock}
+        onLayout={(e) => {
+          sectionY.current.cities = e.nativeEvent.layout.y;
+        }}
+      >
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionNum}>{dict.cities.num}</Text>
+          <Text style={styles.sectionTitle}>
+            {dict.cities.title} <Text style={styles.sectionTitleEm}>{dict.cities.titleEm}</Text>
+          </Text>
+          <Text style={styles.sectionLead}>{dict.cities.lead}</Text>
+        </View>
+
+        {/* 3 Country Selector Cards */}
+        <View style={styles.countryCardsStack}>
+          {COUNTRIES.map((country) => {
+            const isSelected = country.active && country.id === countryTab;
+            const cName = country.name[lang] || country.name.tr;
+            const cHint = country.citiesHint[lang] || country.citiesHint.tr;
+            const cStatus = country.status[lang] || country.status.tr;
+
+            return (
+              <TouchableOpacity
+                key={country.id}
+                disabled={!country.active}
+                style={[
+                  styles.countryCard,
+                  isSelected && styles.countryCardActive,
+                  !country.active && styles.countryCardInactive,
+                ]}
+                onPress={() => {
+                  if (!country.active) return;
+                  setCountryTab(country.id);
+                  onSelectCountry?.(country.id);
+                }}
+                activeOpacity={0.82}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected, disabled: !country.active }}
+              >
+                <View style={styles.countryCardTop}>
+                  <View
+                    style={[
+                      styles.countryCodePill,
+                      !country.active && styles.countryCodePillMuted,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.countryCodeText,
+                        !country.active && styles.countryCodeTextMuted,
+                      ]}
+                    >
+                      {country.code}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.countryStatusPill,
+                      country.active ? styles.countryStatusActive : styles.countryStatusMuted,
+                    ]}
+                  >
+                    {!country.active && <Lock size={10} color={COLORS.ink3} />}
+                    <Text
+                      style={[
+                        styles.countryStatusText,
+                        { color: country.active ? COLORS.sage : COLORS.ink3 },
+                      ]}
+                    >
+                      {cStatus}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text
+                  style={[
+                    styles.countryCardName,
+                    !country.active && { color: COLORS.ink3 },
+                  ]}
+                >
+                  {cName}
+                </Text>
+                <Text style={styles.countryCardHint}>{cHint}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Active Cities Grid for Selected Country */}
+        <View style={styles.citiesGrid}>
+          {filteredCities.map((city, idx) => {
+            const isSelected = city.id === activeCityId;
+            const cityName = city.name[lang] || city.name.tr;
+            const cityRegion = city.region[lang] || city.region.tr;
+            const imgSrc = MEDIA[`city_${city.id}`] || MEDIA.city_Izmir;
+            const isFullSpan = filteredCities.length === 3 && idx === 0;
+
+            return (
+              <TouchableOpacity
+                key={city.id}
+                style={[
+                  styles.cityCard,
+                  isFullSpan && styles.cityCardFull,
+                  isSelected && styles.cityCardSelected,
+                ]}
+                onPress={() => onSelectCity(city.id)}
+                activeOpacity={0.86}
+              >
+                <View style={[styles.cityMediaWrap, isFullSpan && { height: 148 }]}>
+                  <Image source={imgSrc} style={styles.cityImg} resizeMode="cover" />
+                  <View style={styles.cityEtaPill}>
+                    <Text style={styles.cityEtaText}>{formatCityEta(city, lang)}</Text>
+                  </View>
+                  {isSelected && (
+                    <View style={styles.cityActivePill}>
+                      <Text style={styles.cityActiveText}>{dict.cities.activeLabel}</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.cityBody}>
+                  <Text style={styles.cityName}>{cityName}</Text>
+                  <View style={styles.cityRegionRow}>
+                    <MapPin size={11} color={COLORS.gold} />
+                    <Text style={styles.cityRegion} numberOfLines={1}>
+                      {cityRegion}
+                    </Text>
+                  </View>
+                  <Text style={styles.cityDistrictCount}>
+                    {city.districts.slice(0, 3).join(' · ')}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* 3. 02 SERVICES */}
       <View
         style={styles.sectionBlock}
         onLayout={(e) => {
@@ -351,90 +493,6 @@ export default function ExploreScreen({
                   </Text>
                 </TouchableOpacity>
               </View>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* 5. 05 ACTIVE CITIES (TR 9 + PL 1) */}
-      <View
-        style={styles.sectionBlock}
-        onLayout={(e) => {
-          sectionY.current.cities = e.nativeEvent.layout.y;
-        }}
-      >
-        <View style={styles.sectionHead}>
-          <Text style={styles.sectionNum}>{dict.cities.num}</Text>
-          <Text style={styles.sectionTitle}>
-            {dict.cities.title} <Text style={styles.sectionTitleEm}>{dict.cities.titleEm}</Text>
-          </Text>
-          <Text style={styles.sectionLead}>{dict.cities.lead}</Text>
-        </View>
-
-        <View style={styles.countrySwitch}>
-          <TouchableOpacity
-            style={[styles.countryTab, countryTab === 'TR' && styles.countryTabActive]}
-            onPress={() => setCountryTab('TR')}
-            activeOpacity={0.82}
-          >
-            <Text style={[styles.countryTabText, countryTab === 'TR' && styles.countryTabTextActive]}>
-              {dict.cities.tabTR}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.countryTab, countryTab === 'PL' && styles.countryTabActive]}
-            onPress={() => setCountryTab('PL')}
-            activeOpacity={0.82}
-          >
-            <Text style={[styles.countryTabText, countryTab === 'PL' && styles.countryTabTextActive]}>
-              {dict.cities.tabPL}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.citiesGrid}>
-          {filteredCities.map((city) => {
-            const isSelected = city.id === activeCityId;
-            const cityName = city.name[lang] || city.name.tr;
-            const cityRegion = city.region[lang] || city.region.tr;
-            const imgSrc = MEDIA[`city_${city.id}`] || MEDIA.city_Istanbul;
-
-            return (
-              <TouchableOpacity
-                key={city.id}
-                style={[
-                  styles.cityCard,
-                  filteredCities.length === 1 && styles.cityCardFull,
-                  isSelected && styles.cityCardSelected,
-                ]}
-                onPress={() => onSelectCity(city.id)}
-                activeOpacity={0.86}
-              >
-                <View style={styles.cityMediaWrap}>
-                  <Image source={imgSrc} style={styles.cityImg} resizeMode="cover" />
-                  <View style={styles.cityEtaPill}>
-                    <Text style={styles.cityEtaText}>{formatCityEta(city, lang)}</Text>
-                  </View>
-                  {isSelected && (
-                    <View style={styles.cityActivePill}>
-                      <Text style={styles.cityActiveText}>{dict.cities.activeLabel}</Text>
-                    </View>
-                  )}
-                </View>
-
-                <View style={styles.cityBody}>
-                  <Text style={styles.cityName}>{cityName}</Text>
-                  <View style={styles.cityRegionRow}>
-                    <MapPin size={11} color={COLORS.gold} />
-                    <Text style={styles.cityRegion} numberOfLines={1}>
-                      {cityRegion}
-                    </Text>
-                  </View>
-                  <Text style={styles.cityDistrictCount}>
-                    {city.districts.slice(0, 3).join(' · ')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
             );
           })}
         </View>
@@ -1022,33 +1080,90 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
 
-  countrySwitch: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.bgAlt,
+  countryCardsStack: {
+    gap: 9,
+    marginBottom: 14,
+  },
+  countryCard: {
+    backgroundColor: COLORS.surface,
     borderRadius: RADII.tile,
-    padding: 4,
-    marginBottom: 12,
     borderWidth: 1,
+    borderColor: COLORS.line2,
+    padding: 13,
+    gap: 5,
+    ...SHADOWS.soft,
+  },
+  countryCardActive: {
+    borderColor: COLORS.gold,
+    borderWidth: 1.6,
+    backgroundColor: '#fffdf8',
+  },
+  countryCardInactive: {
+    backgroundColor: COLORS.bgAlt,
+    borderStyle: 'dashed',
+    borderColor: COLORS.line,
+    opacity: 0.62,
+  },
+  countryCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  countryCodePill: {
+    backgroundColor: COLORS.goldSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADII.btn,
+  },
+  countryCodePillMuted: {
+    backgroundColor: 'rgba(24, 22, 19, 0.07)',
+  },
+  countryCodeText: {
+    fontFamily: FONTS.mono,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: COLORS.gold2,
+  },
+  countryCodeTextMuted: {
+    color: COLORS.ink3,
+  },
+  countryStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+  },
+  countryStatusActive: {
+    backgroundColor: COLORS.sageSoft,
+    borderColor: COLORS.sageLine,
+  },
+  countryStatusMuted: {
+    backgroundColor: 'rgba(24, 22, 19, 0.05)',
     borderColor: COLORS.line,
   },
-  countryTab: {
-    flex: 1,
-    height: 38,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countryTabActive: {
-    backgroundColor: COLORS.ink,
-  },
-  countryTabText: {
+  countryStatusText: {
     fontFamily: FONTS.mono,
-    fontSize: 10.5,
+    fontSize: 9,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
+  },
+  countryCardName: {
+    fontFamily: FONTS.display,
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.ink,
+    marginTop: 2,
+  },
+  countryCardHint: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
     color: COLORS.ink2,
   },
-  countryTabTextActive: { color: COLORS.bg },
 
   citiesGrid: {
     flexDirection: 'row',
