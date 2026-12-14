@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   View,
   Text,
   Image,
@@ -624,31 +625,77 @@ export default function ExploreScreen({
         </View>
       </View>
 
-      {/* EDITORIAL FOOTER */}
+      {/* CINEMATIC EDITORIAL FOOTER (Batman Cat Rooftop Video) */}
       <View style={styles.footer}>
-        <Text style={styles.footerWordmark}>RELAXAX</Text>
-        <Text style={styles.footerClaim}>{dict.footer.claim}</Text>
+        <Image
+          source={MEDIA.footerCatPoster}
+          style={styles.footerBgMedia}
+          resizeMode="cover"
+        />
+        {Platform.OS === 'web'
+          ? React.createElement('video', {
+              src:
+                typeof MEDIA.footerCatVideo === 'string'
+                  ? MEDIA.footerCatVideo
+                  : MEDIA.footerCatVideo?.uri || MEDIA.footerCatVideo?.default || '',
+              poster:
+                typeof MEDIA.footerCatPoster === 'string'
+                  ? MEDIA.footerCatPoster
+                  : MEDIA.footerCatPoster?.uri || MEDIA.footerCatPoster?.default || '',
+              autoPlay: true,
+              muted: true,
+              loop: true,
+              playsInline: true,
+              style: {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: '28% 82%',
+                pointerEvents: 'none',
+              },
+            })
+          : null}
+        <LinearGradient
+          colors={[
+            'rgba(7, 11, 20, 0.80)',
+            'rgba(7, 11, 20, 0.28)',
+            'rgba(7, 11, 20, 0.45)',
+            'rgba(7, 11, 20, 0.90)',
+          ]}
+          locations={[0, 0.42, 0.72, 1]}
+          style={styles.footerScrim}
+        >
+          <View style={styles.footerUpper}>
+            <Text style={styles.footerWordmark}>RELAXAX</Text>
+            <Text style={styles.footerClaim}>{dict.footer.claim}</Text>
+          </View>
 
-        <View style={styles.legalLinksWrap}>
-          <TouchableOpacity onPress={() => onOpenLegal('terms')}>
-            <Text style={styles.legalLink}>{dict.footer.legalTerms}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => onOpenLegal('kvkk')}>
-            <Text style={styles.legalLink}>{dict.footer.legalKvkk}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => onOpenLegal('cancel')}>
-            <Text style={styles.legalLink}>{dict.footer.legalCancel}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => onOpenLegal('distance')}>
-            <Text style={styles.legalLink}>{dict.footer.legalDistance}</Text>
-          </TouchableOpacity>
-        </View>
+          <View style={styles.footerLower}>
+            <View style={styles.legalLinksWrap}>
+              <TouchableOpacity onPress={() => onOpenLegal('terms')}>
+                <Text style={styles.legalLink}>{dict.footer.legalTerms}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => onOpenLegal('kvkk')}>
+                <Text style={styles.legalLink}>{dict.footer.legalKvkk}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => onOpenLegal('cancel')}>
+                <Text style={styles.legalLink}>{dict.footer.legalCancel}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => onOpenLegal('distance')}>
+                <Text style={styles.legalLink}>{dict.footer.legalDistance}</Text>
+              </TouchableOpacity>
+            </View>
 
-        <Text style={styles.footerAddress}>
-          TR: {COMPANY.addressTR}
-          {'\n'}PL: {COMPANY.addressPL}
-        </Text>
-        <Text style={styles.footerCopy}>{dict.footer.copyright}</Text>
+            <Text style={styles.footerAddress}>
+              TR: {COMPANY.addressTR}
+              {'\n'}PL: {COMPANY.addressPL}
+            </Text>
+            <Text style={styles.footerCopy}>{dict.footer.copyright}</Text>
+          </View>
+        </LinearGradient>
       </View>
     </ScrollView>
   );
@@ -1370,53 +1417,78 @@ const styles = StyleSheet.create({
 
   footer: {
     marginTop: 28,
-    paddingTop: 22,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line2,
+    borderRadius: RADII.dash,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.36)',
+    backgroundColor: '#070b14',
+    minHeight: 420,
+    position: 'relative',
+    ...SHADOWS.darkCard,
+  },
+  footerBgMedia: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  footerScrim: {
+    flex: 1,
+    minHeight: 420,
+    padding: 20,
+    justifyContent: 'space-between',
+    gap: 110,
+  },
+  footerUpper: {
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+  },
+  footerLower: {
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.14)',
   },
   footerWordmark: {
     fontFamily: FONTS.display,
-    fontSize: 44,
+    fontSize: 40,
     fontWeight: '700',
     letterSpacing: 6,
-    color: COLORS.ink,
+    color: '#ffffff',
   },
   footerClaim: {
     fontFamily: FONTS.body,
     fontSize: 12.5,
     lineHeight: 18,
-    color: COLORS.ink2,
+    color: 'rgba(247, 244, 238, 0.88)',
     textAlign: 'center',
-    maxWidth: 330,
+    maxWidth: 320,
   },
   legalLinksWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 12,
-    marginTop: 4,
   },
   legalLink: {
     fontFamily: FONTS.mono,
     fontSize: 10.5,
-    color: COLORS.gold2,
+    color: '#fde68a',
     textDecorationLine: 'underline',
   },
   footerAddress: {
     fontFamily: FONTS.mono,
     fontSize: 10,
     lineHeight: 16,
-    color: COLORS.ink3,
+    color: 'rgba(226, 232, 240, 0.84)',
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: 2,
   },
   footerCopy: {
     fontFamily: FONTS.mono,
     fontSize: 10,
     letterSpacing: 1.4,
-    color: COLORS.ink3,
+    color: 'rgba(253, 230, 138, 0.82)',
     marginTop: 2,
   },
 });

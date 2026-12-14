@@ -958,30 +958,48 @@
   </main>
 
   <!-- ====================================================================== -->
-  <!-- EDITORIAL FOOTER (Astagona Oversized Serif Wordmark)                   -->
+  <!-- EDITORIAL CINEMATIC FOOTER (Batman Cat Rooftop Loop)                   -->
   <!-- ====================================================================== -->
   <footer class="rx-ftr">
-    <div class="rx-wrap">
-      <div class="rx-ftr__mark" aria-hidden="true">RELAXAX</div>
-      <p class="rx-ftr__claim" data-t="footer.claim">
-        RELAXAX — Mimari hassasiyette lüks ev, villa ve ofis temizliği. 48 nokta dijital hijyen protokolü, HEPA-14 teknolojisi ve canlı ekip takibi.
-      </p>
+    <div class="rx-ftr__bg" aria-hidden="true">
+      <video
+        class="rx-ftr__video"
+        src="/videos/footer_batman_cat.mp4"
+        poster="/videos/footer_batman_cat_poster.webp"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="metadata"
+      ></video>
+      <div class="rx-ftr__scrim"></div>
+    </div>
 
-      <nav class="rx-ftr__links" aria-label="Alt menü bağlantıları">
-        <a href="#ev-turu" data-t="nav.tour">Ev Turu</a>
-        <a href="#hizmetler" data-t="nav.services">Hizmetler</a>
-        <a href="#canli-akis" data-t="nav.concierge">Canlı Takip</a>
-        <a href="#hesapla" data-t="nav.calc">Fiyat Hesapla</a>
-        <a href="#paketler" data-t="nav.packages">Paketler</a>
-        <a href="#sehirler" data-t="nav.cities">Şehirler</a>
-        <a href="#sss" data-t="nav.faq">SSS</a>
-        <button type="button" data-open-legal="terms" data-t="footer.legalTerms">Kullanım Koşulları</button>
-        <button type="button" data-open-legal="kvkk" data-t="footer.legalKvkk">KVKK Aydınlatma</button>
-        <button type="button" data-open-legal="cancellation" data-t="footer.legalCancel">İptal &amp; İade Politikası</button>
-        <button type="button" data-open-legal="distance" data-t="footer.legalDistance">Hizmet Sözleşmesi</button>
-      </nav>
+    <div class="rx-wrap rx-ftr__content">
+      <div class="rx-ftr__upper">
+        <div class="rx-ftr__mark" aria-hidden="true">RELAXAX</div>
+        <p class="rx-ftr__claim" data-t="footer.claim">
+          RELAXAX — Mimari hassasiyette lüks ev, villa ve ofis temizliği. 48 nokta dijital hijyen protokolü, HEPA-14 teknolojisi ve canlı ekip takibi.
+        </p>
+      </div>
 
-      <p class="rx-ftr__copy" data-t="footer.copyright">© 2026 RELAXAX · TÜM HAKLARI SAKLIDIR</p>
+      <div class="rx-ftr__lower">
+        <nav class="rx-ftr__links" aria-label="Alt menü bağlantıları">
+          <a href="#ev-turu" data-t="nav.tour">Ev Turu</a>
+          <a href="#sehirler" data-t="nav.cities">Şehirler</a>
+          <a href="#hizmetler" data-t="nav.services">Hizmetler</a>
+          <a href="#canli-akis" data-t="nav.concierge">Canlı Takip</a>
+          <a href="#hesapla" data-t="nav.calc">Fiyat Hesapla</a>
+          <a href="#paketler" data-t="nav.packages">Paketler</a>
+          <a href="#sss" data-t="nav.faq">SSS</a>
+          <button type="button" data-open-legal="terms" data-t="footer.legalTerms">Kullanım Koşulları</button>
+          <button type="button" data-open-legal="kvkk" data-t="footer.legalKvkk">KVKK Aydınlatma</button>
+          <button type="button" data-open-legal="cancellation" data-t="footer.legalCancel">İptal &amp; İade Politikası</button>
+          <button type="button" data-open-legal="distance" data-t="footer.legalDistance">Hizmet Sözleşmesi</button>
+        </nav>
+
+        <p class="rx-ftr__copy" data-t="footer.copyright">© 2026 RELAXAX · TÜM HAKLARI SAKLIDIR</p>
+      </div>
     </div>
   </footer>
 
@@ -1008,7 +1026,7 @@
         </div>
         <div class="rx-field">
           <label for="vipCity" class="rx-label">Şehir</label>
-          <input type="text" id="vipCity" class="rx-input" value="İstanbul" />
+          <input type="text" id="vipCity" class="rx-input" value="İzmir" />
         </div>
         <div class="rx-field">
           <label for="vipNotes" class="rx-label">Talep Detayı</label>

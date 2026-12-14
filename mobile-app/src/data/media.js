@@ -17,4 +17,7 @@ export const MEDIA = {
   city_Kocaeli: require('../../assets/media/kocaeli_landmark.webp'),
   city_Warszawa: require('../../assets/media/warszawa_landmark.webp'),
   city_Krakow: require('../../assets/media/krakow_landmark.webp'),
+
+  footerCatPoster: require('../../assets/media/footer_batman_cat_poster.webp'),
+  footerCatVideo: require('../../assets/media/footer_batman_cat.mp4'),
 };
