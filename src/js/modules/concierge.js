@@ -9,6 +9,13 @@ export function initConcierge({ getDict, getLang }) {
   const trackForm = document.getElementById('orderTrackForm');
   const trackInput = document.getElementById('orderTrackInput');
   const trackResult = document.getElementById('orderTrackResult');
+  const bgVideo = document.getElementById('liveTrackBgVideo');
+
+  if (bgVideo) {
+    bgVideo.muted = true;
+    bgVideo.defaultMuted = true;
+    bgVideo.play?.().catch(() => {});
+  }
 
   function renderDashboardMeta() {
     const dict = getDict();

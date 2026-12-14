@@ -36,6 +36,9 @@ export const MEDIA = {
   footerCatPoster: require('../../assets/media/footer_batman_cat_poster.webp'),
   footerCatVideo: require('../../assets/media/footer_batman_cat.mp4'),
 
+  liveTrackCatPoster: require('../../assets/media/live_track_cat_poster.webp'),
+  liveTrackCatVideo: require('../../assets/media/live_track_cat.mp4'),
+
   introPoster: require('../../assets/media/intro_welcome_poster.webp'),
   introVideo: require('../../assets/media/intro_welcome.mp4'),
 };

@@ -340,34 +340,51 @@
         </div>
 
         <div class="rx-track-card">
-          <div class="rx-track-card__hdr">
-            <div>
-              <div class="rx-track-card__live">
-                <span class="rx-dot rx-dot--sage" aria-hidden="true"></span>
-                <span class="rx-mono" data-t="concierge.consoleStatus">ÇEVRİMİÇİ · 08:00–22:00</span>
-              </div>
-              <h3 class="rx-track-card__title" data-t="concierge.dashTitle">Sipariş Takip Paneli</h3>
-              <span class="rx-mono rx-track-card__date" id="dashDateLabel"></span>
-            </div>
-            <span class="rx-badge rx-badge--gold" data-t="concierge.dashBadge">CANLI SORGULAMA</span>
+          <div class="rx-track-card__bg" aria-hidden="true">
+            <video
+              id="liveTrackBgVideo"
+              class="rx-track-card__video"
+              src="/videos/live_track_cat.mp4"
+              poster="/videos/live_track_cat_poster.webp"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="auto"
+            ></video>
+            <div class="rx-track-card__scrim"></div>
           </div>
 
-          <form class="rx-track-form" id="orderTrackForm" novalidate>
-            <label for="orderTrackInput" class="rx-sr">Sipariş Kodu</label>
-            <input
-              type="text"
-              id="orderTrackInput"
-              class="rx-track-input"
-              placeholder="Sipariş kodu (örn. RLX-2026-...)"
-              autocomplete="off"
-            />
-            <button type="submit" class="rx-btn rx-btn--gold rx-btn--sm" data-t="concierge.trackBtn">SORGULA</button>
-          </form>
+          <div class="rx-track-card__content">
+            <div class="rx-track-card__hdr">
+              <div>
+                <div class="rx-track-card__live">
+                  <span class="rx-dot rx-dot--sage" aria-hidden="true"></span>
+                  <span class="rx-mono" data-t="concierge.consoleStatus">ÇEVRİMİÇİ · 08:00–22:00</span>
+                </div>
+                <h3 class="rx-track-card__title" data-t="concierge.dashTitle">Sipariş Takip Paneli</h3>
+                <span class="rx-mono rx-track-card__date" id="dashDateLabel"></span>
+              </div>
+              <span class="rx-badge rx-badge--gold" data-t="concierge.dashBadge">CANLI SORGULAMA</span>
+            </div>
 
-          <div class="rx-track-result" id="orderTrackResult" aria-live="polite">
-            <p class="rx-track-empty" data-t="concierge.trackEmptyHint">
-              Rezervasyon sonrası oluşturulan RLX-... kodunuzu girerek gerçek zamanlı durumunuzu sorgulayabilirsiniz.
-            </p>
+            <form class="rx-track-form" id="orderTrackForm" novalidate>
+              <label for="orderTrackInput" class="rx-sr">Sipariş Kodu</label>
+              <input
+                type="text"
+                id="orderTrackInput"
+                class="rx-track-input"
+                placeholder="Sipariş kodu (örn. RLX-2026-...)"
+                autocomplete="off"
+              />
+              <button type="submit" class="rx-btn rx-btn--gold rx-btn--sm" data-t="concierge.trackBtn">SORGULA</button>
+            </form>
+
+            <div class="rx-track-result" id="orderTrackResult" aria-live="polite">
+              <p class="rx-track-empty" data-t="concierge.trackEmptyHint">
+                Rezervasyon sonrası oluşturulan RLX-... kodunuzu girerek siparişinizin güncel durumunu sorgulayabilirsiniz.
+              </p>
+            </div>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Platform,
   View,
@@ -93,11 +93,29 @@ export default function LiveTrackScreen({
   })();
 
   const stageLabels = dict.concierge.trackStages || ['Alındı', 'Yolda', 'Uygulama', 'Teslim'];
+  const bgVideoRef = useRef(null);
 
-  const samuraiUri =
-    typeof MEDIA.vid_samurai === 'string'
-      ? MEDIA.vid_samurai
-      : MEDIA.vid_samurai?.uri || MEDIA.vid_samurai?.default || '';
+  const liveCatUri =
+    typeof MEDIA.liveTrackCatVideo === 'string'
+      ? MEDIA.liveTrackCatVideo
+      : MEDIA.liveTrackCatVideo?.uri || MEDIA.liveTrackCatVideo?.default || '';
+
+  const liveCatPosterUri =
+    typeof MEDIA.liveTrackCatPoster === 'string'
+      ? MEDIA.liveTrackCatPoster
+      : MEDIA.liveTrackCatPoster?.uri || MEDIA.liveTrackCatPoster?.default || '';
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const v = bgVideoRef.current;
+    if (!v) return;
+    v.defaultMuted = true;
+    v.muted = true;
+    v.playsInline = true;
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.play?.().catch?.(() => {});
+  }, [liveCatUri]);
 
   return (
     <ScrollView
@@ -115,17 +133,20 @@ export default function LiveTrackScreen({
         <Text style={styles.sectionLead}>{dict.concierge.lead}</Text>
       </View>
 
-      {/* OBSIDIAN & GOLD LIVE ORDER TRACKER CARD (Lean & Real — Zero Bloat) */}
+      {/* OBSIDIAN & GOLD LIVE ORDER TRACKER CARD (With Driving Cat Video) */}
       <View style={styles.darkHeroCard}>
         <View pointerEvents="none" style={styles.darkHeroBg}>
-          <Image source={MEDIA.svc_kurumsal} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          {Platform.OS === 'web' && samuraiUri
+          <Image source={MEDIA.liveTrackCatPoster} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          {Platform.OS === 'web' && liveCatUri
             ? React.createElement('video', {
-                src: samuraiUri,
+                ref: bgVideoRef,
+                src: liveCatUri,
+                poster: liveCatPosterUri,
                 autoPlay: true,
                 muted: true,
                 loop: true,
                 playsInline: true,
+                preload: 'auto',
                 style: {
                   position: 'absolute',
                   top: 0,
@@ -133,13 +154,13 @@ export default function LiveTrackScreen({
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  opacity: 0.28,
+                  objectPosition: 'center 32%',
                   pointerEvents: 'none',
                 },
               })
             : null}
           <LinearGradient
-            colors={['rgba(7, 11, 20, 0.74)', 'rgba(7, 11, 20, 0.90)', 'rgba(7, 11, 20, 0.97)']}
+            colors={['rgba(7, 11, 20, 0.36)', 'rgba(7, 11, 20, 0.58)', 'rgba(7, 11, 20, 0.84)']}
             style={StyleSheet.absoluteFill}
           />
         </View>
@@ -349,11 +370,13 @@ const styles = StyleSheet.create({
   darkHeroCard: {
     position: 'relative',
     overflow: 'hidden',
-    backgroundColor: '#0b1120',
+    backgroundColor: '#070b14',
     borderRadius: RADII.dash,
     borderWidth: 1.4,
     borderColor: COLORS.calcBorder,
-    padding: 20,
+    padding: 22,
+    minHeight: 360,
+    justifyContent: 'flex-end',
     gap: 16,
     ...SHADOWS.darkCard,
   },
