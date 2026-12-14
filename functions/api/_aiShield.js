@@ -311,6 +311,9 @@ export function createAssetCloneBlockResponse({ reason = 'Unauthorized asset acc
 
   const headers = {
     'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'CDN-Cache-Control': 'no-store',
+    'Cloudflare-CDN-Cache-Control': 'no-store',
+    'Vary': 'Origin, Referer, Sec-Fetch-Dest, Sec-Fetch-Site, User-Agent',
     'X-Content-Type-Options': 'nosniff',
     'X-Robots-Tag': 'noindex, nofollow, noai, noimageai, noarchive',
     'X-RELAXAX-Shield': 'clone-blocked',
@@ -388,6 +391,8 @@ export function createAiBlockResponse({
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store, no-cache, must-revalidate',
+        'CDN-Cache-Control': 'no-store',
+        'Cloudflare-CDN-Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'X-Robots-Tag': 'noindex, nofollow, noai, noimageai, noarchive',
         'X-RELAXAX-Shield': 'blocked',
@@ -424,7 +429,7 @@ export function evaluateAssetCloneShield(request, url) {
     };
   }
 
-  // 2. Unauthorized or cross-site Referer -> immediate 403 clone error
+  // 2. Unauthorized or cross-site Referer / Origin -> immediate 403 clone error
   const referer = request.headers.get('referer');
   if (referer && !isAuthorizedReferer(referer, url)) {
     return {
@@ -433,6 +438,20 @@ export function evaluateAssetCloneShield(request, url) {
       signature: 'unauthorized-referer',
       response: createAssetCloneBlockResponse({
         reason: 'Unauthorized cross-site Referer header',
+        pathname,
+        traceId,
+      }),
+    };
+  }
+
+  const origin = request.headers.get('origin');
+  if (origin && !isAuthorizedReferer(origin, url)) {
+    return {
+      blocked: true,
+      attackType: 'CROSS_SITE_ASSET_ORIGIN',
+      signature: 'unauthorized-origin',
+      response: createAssetCloneBlockResponse({
+        reason: 'Unauthorized cross-site Origin header',
         pathname,
         traceId,
       }),

@@ -14,6 +14,7 @@ import {
 } from './api/_security.js';
 import {
   evaluateAiShield,
+  isAuthorizedReferer,
   isCodeAssetPath,
   isSeoOrSocialCrawler,
 } from './api/_aiShield.js';
@@ -436,11 +437,33 @@ export async function onRequest(context) {
       pathname.startsWith('/assets/')
     ) {
       const staticRes = await next();
+      const isProtectedBundle = pathname.startsWith('/assets/') || isCodeAssetPath(pathname);
       const staticRobots =
-        pathname.startsWith('/assets/') || pathname === '/sw.js'
+        isProtectedBundle || pathname === '/sw.js'
           ? 'noindex, nofollow, noai, noimageai, noarchive'
           : undefined;
-      return applyEnterpriseSecurityHeaders(staticRes, { robots: staticRobots });
+      const hardenedStatic = applyEnterpriseSecurityHeaders(staticRes, { robots: staticRobots });
+
+      if (isProtectedBundle) {
+        // Prevent Cloudflare shared CDN edge caching so every /assets/* request always runs
+        // _middleware.js -> _aiShield.js, while keeping 1-year private browser caching for real users.
+        hardenedStatic.headers.set(
+          'Cache-Control',
+          pathname === '/sw.js' ? 'no-cache, no-store, must-revalidate' : 'private, max-age=31536000, immutable',
+        );
+        hardenedStatic.headers.set('CDN-Cache-Control', 'no-store');
+        hardenedStatic.headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+        hardenedStatic.headers.set('Vary', 'Origin, Referer, Sec-Fetch-Dest, Sec-Fetch-Site, User-Agent');
+
+        // Remove Cloudflare Pages' default Access-Control-Allow-Origin: * on protected code assets
+        hardenedStatic.headers.delete('Access-Control-Allow-Origin');
+        const reqOrigin = request.headers.get('Origin');
+        if (reqOrigin && isAuthorizedReferer(reqOrigin, url)) {
+          hardenedStatic.headers.set('Access-Control-Allow-Origin', reqOrigin);
+        }
+      }
+
+      return hardenedStatic;
     }
 
     // 14. SPA root canonicalization

@@ -83,6 +83,10 @@ export async function onRequestPost(context) {
       return attachSecurityHeaders(cyberCheck.response, origin, 'POST, OPTIONS');
     }
 
+    if (body.villa !== undefined && typeof body.villa !== 'boolean') {
+      return createApiError('villa must be a boolean.', 400, traceId, null, origin);
+    }
+
     const city = sanitizeString(body.city || '', 64);
     const district = sanitizeString(body.district || '', 64);
     const currencyParam = sanitizeString(body.currency || '', 10).toUpperCase();
@@ -93,7 +97,7 @@ export async function onRequestPost(context) {
       rooms: validateSafeNumber(body.rooms, 1, 12, 2),
       baths: validateSafeNumber(body.baths, 1, 8, 1),
       sqm: validateSafeNumber(body.squareMeters ?? body.sqm, 35, 800, 105),
-      villa: Boolean(body.villa),
+      villa: body.villa === true,
       frequency: sanitizeString(body.frequency || 'once', 20).toLowerCase(),
       extras: sanitizeExtrasInput(body.extras),
       extraQuantities: sanitizeExtraQuantities(body.extraQuantities),
