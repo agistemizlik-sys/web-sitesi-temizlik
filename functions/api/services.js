@@ -1,8 +1,19 @@
-import { createApiResponse, handleOptionsCors } from './_utils.js';
+import {
+  checkEndpointRateLimit,
+  createApiError,
+  createApiResponse,
+  generateTraceId,
+  getCorsHeaders,
+  handleOptionsCors,
+} from './_utils.js';
 import { SERVICES, FREQUENCIES, EXTRAS } from '../../src/js/data/pricing.js';
 import { CITIES, COMPANY } from '../../src/js/data/cities.js';
 
 const CATALOG_VERSION = '4.0.0';
+const SERVICES_CACHE_HEADERS = {
+  'Cache-Control': 'public, max-age=1800, stale-while-revalidate=86400',
+  ETag: `"rlx-services-${CATALOG_VERSION}"`,
+};
 
 function buildServicesCatalog() {
   return {
@@ -53,10 +64,30 @@ function buildServicesCatalog() {
 }
 
 export async function onRequestGet(context) {
+  const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
+  const traceId = generateTraceId('svc');
+
+  const rate = await checkEndpointRateLimit(env, request, {
+    scope: 'services_get',
+    maxRequests: 60,
+    windowSecs: 60,
+    origin,
+    traceId,
+  });
+  if (!rate.allowed) return rate.response;
+
+  return createApiResponse(buildServicesCatalog(), 200, origin, traceId, SERVICES_CACHE_HEADERS);
+}
+
+export async function onRequestHead(context) {
   const origin = context.request.headers.get('Origin') || '';
-  return createApiResponse(buildServicesCatalog(), 200, origin, null, {
-    'Cache-Control': 'public, max-age=1800, stale-while-revalidate=86400',
-    ETag: `"rlx-services-${CATALOG_VERSION}"`,
+  return new Response(null, {
+    status: 200,
+    headers: {
+      ...getCorsHeaders(origin, 'GET, HEAD, OPTIONS'),
+      ...SERVICES_CACHE_HEADERS,
+    },
   });
 }
 
@@ -66,7 +97,8 @@ export async function onRequestOptions(context) {
 
 export async function onRequest(context) {
   const m = context.request.method;
+  if (m === 'GET') return onRequestGet(context);
+  if (m === 'HEAD') return onRequestHead(context);
   if (m === 'OPTIONS') return onRequestOptions(context);
-  if (m === 'HEAD') return new Response(null, { status: 200, headers: { ETag: `"rlx-services-${CATALOG_VERSION}"` } });
-  return onRequestGet(context);
+  return createApiError('Method not allowed.', 405, null, null, context.request.headers.get('Origin') || '');
 }

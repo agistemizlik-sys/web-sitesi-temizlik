@@ -1,37 +1,56 @@
 import { isHoneypotProbe, generateDecoyResponse, alertHoneypotTrigger } from './api/_deception.js';
 import { isVpnOrProxy, generateVpnBlockScreen } from './api/_vpnGuard.js';
-import { isVulnScanner, applyEnterpriseSecurityHeaders } from './api/_security.js';
+import {
+  isVulnScanner,
+  applyEnterpriseSecurityHeaders,
+  validateHttpMethod,
+  inspectRequestWaf,
+  executeSlidingWindowRateLimit,
+  isIpQuarantined,
+  recordSecurityStrike,
+  isLocalhostHost,
+  getTrustedClientIp,
+  MAX_PAYLOAD_BYTES,
+} from './api/_security.js';
+import {
+  evaluateAiShield,
+  isCodeAssetPath,
+  isSeoOrSocialCrawler,
+} from './api/_aiShield.js';
 import { CITIES, COMPANY } from '../src/js/data/cities.js';
 
 /**
- * RELAXAX — Edge SEO, Canonical & Security Middleware (Cloudflare Pages Functions)
- * Synced directly with src/js/data/cities.js so SEO metadata never drifts.
+ * RELAXAX — Enterprise Edge Defense, Anti-AI-Scraping, WAF & SEO Middleware
+ * Runs on Cloudflare Pages Functions. Synced directly with src/js/data/cities.js.
  */
 
 const ORIGIN = COMPANY.domain;
 
-const BOT_RE = new RegExp(
-  [
-    'googlebot', 'google-inspectiontool', 'storebot-google', 'adsbot-google', 'mediapartners-google',
-    'bingbot', 'bingpreview', 'msnbot',
-    'yandex(bot|images|metrika)?', 'duckduckbot', 'baiduspider', 'slurp', 'applebot', 'petalbot',
-    'facebookexternalhit', 'facebot',
-    'whatsapp', 'twitterbot', 'linkedinbot', 'telegrambot', 'slackbot', 'discordbot',
-    'pinterest(bot)?', 'redditbot', 'skypeuripreview', 'vkshare', 'embedly',
-    'semrushbot', 'ahrefsbot', 'screaming frog', 'rogerbot', 'dotbot',
-  ].join('|'),
-  'i',
-);
+const SENSITIVE_MUTATION_PATHS = new Set([
+  '/api/contact',
+  '/api/promo',
+  '/api/auth',
+  '/api/otp',
+  '/api/newsletter',
+  '/api/reviews',
+  '/api/orders',
+  '/api/leads',
+  '/api/payment',
+]);
 
-const AI_SCRAPER_BOT_RE = new RegExp(
-  [
-    'gptbot', 'chatgpt-user', 'claudebot', 'claude-web', 'anthropic-ai',
-    'ccbot', 'perplexitybot', 'bytespider', 'diffbot', 'imagesiftbot',
-    'cohere-training-data-crawler', 'omgilibot', 'meta-externalagent',
-    'scrapy', 'seekr', 'amazonbot', 'turnitin', 'ia_archiver',
-  ].join('|'),
-  'i',
-);
+const MEDIA_ASSET_PREFIXES = ['/images/', '/videos/'];
+
+const STATIC_PASS_PATHS = new Set([
+  '/offline.html',
+  '/404.html',
+  '/sw.js',
+  '/site.webmanifest',
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/favicon.ico',
+  '/favicon-96.png',
+  '/apple-touch-icon.png',
+]);
 
 const META = {
   tr: {
@@ -166,102 +185,291 @@ function buildSchemaGraph(lang, cityObj) {
   });
 }
 
+function resolveRateLimitPolicy(method, pathname) {
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const isMutation = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+
+  if (normalizedPath.startsWith('/api/')) {
+    if (method === 'OPTIONS') {
+      return { bucket: 'api-options', maxRequests: 120, windowSecs: 60 };
+    }
+    if (normalizedPath === '/api/health') {
+      return { bucket: 'api-health', maxRequests: 120, windowSecs: 60 };
+    }
+    if (isMutation) {
+      if (SENSITIVE_MUTATION_PATHS.has(normalizedPath)) {
+        return { bucket: `api-mut:${normalizedPath}`, maxRequests: 10, windowSecs: 60 };
+      }
+      return { bucket: `api-mut:${normalizedPath}`, maxRequests: 30, windowSecs: 60 };
+    }
+    return { bucket: 'api-read', maxRequests: 60, windowSecs: 60 };
+  }
+
+  if (normalizedPath.startsWith('/assets/') || isCodeAssetPath(normalizedPath)) {
+    return { bucket: 'asset-code', maxRequests: 45, windowSecs: 60 };
+  }
+
+  if (MEDIA_ASSET_PREFIXES.some((prefix) => normalizedPath.startsWith(prefix))) {
+    return { bucket: 'asset-media', maxRequests: 240, windowSecs: 60 };
+  }
+
+  return { bucket: 'doc-page', maxRequests: 60, windowSecs: 60 };
+}
+
 export async function onRequest(context) {
+  const { request, next, env } = context;
+  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
+
+  let url;
   try {
-    const { request, next } = context;
-    const url = new URL(request.url);
+    url = new URL(request.url);
+  } catch {
+    return applyEnterpriseSecurityHeaders(
+      new Response(JSON.stringify({ success: false, error: 'Malformed request URL.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      }),
+      { robots: 'noindex, nofollow, noai, noimageai, noarchive' },
+    );
+  }
 
-    // 1. Honeypot trap
-    if (isHoneypotProbe(url.pathname)) {
-      const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
-      const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
-      alertHoneypotTrigger(context.env, request, url.pathname, waitUntil);
-      return generateDecoyResponse(url.pathname, clientIp);
-    }
+  const pathname = url.pathname;
+  const method = String(request.method || 'GET').toUpperCase();
+  const isLocal = isLocalhostHost(url.hostname);
+  const clientIp = getTrustedClientIp(request);
 
-    // 2. Anti-Tor / High-threat guard on document requests
-    const isDocRequest =
-      request.method === 'GET' &&
-      !url.pathname.startsWith('/api/') &&
-      (url.pathname === '/' || url.pathname.endsWith('.html') || !url.pathname.includes('.'));
+  // 1. Strict HTTP method validation
+  const methodCheck = validateHttpMethod(request, pathname);
+  if (!methodCheck.allowed) {
+    return applyEnterpriseSecurityHeaders(methodCheck.response, {
+      robots: 'noindex, nofollow, noai, noimageai, noarchive',
+    });
+  }
 
-    if (isDocRequest && isVpnOrProxy(request)) {
-      return generateVpnBlockScreen(url.searchParams.get('lang') || 'tr');
-    }
-
-    // 3. Anti-AI scraper & scanner shields
-    const userAgent = request.headers.get('User-Agent') || '';
-    if (AI_SCRAPER_BOT_RE.test(userAgent)) {
-      return new Response(
+  // 2. Active IP quarantine check (production external IPs only)
+  if (await isIpQuarantined(env, request)) {
+    const traceId = `RLX-BAN-${Date.now().toString(36).toUpperCase()}`;
+    return applyEnterpriseSecurityHeaders(
+      new Response(
         JSON.stringify({
-          status: 403,
-          error: 'Automated AI scraping forbidden.',
-          copyright: 'RELAXAX. All rights reserved.',
-          robots: 'noai, noimageai, noindex, nofollow',
+          success: false,
+          code: 'ERR_RLX_IP_QUARANTINED',
+          error: 'Access temporarily restricted due to repeated security violations.',
+          traceId,
         }),
         {
           status: 403,
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
-            'X-Robots-Tag': 'noindex, nofollow, noai, noimageai, noarchive',
+            'Cache-Control': 'no-store',
+            'X-RELAXAX-Trace-ID': traceId,
           },
         },
-      );
-    }
+      ),
+      { robots: 'noindex, nofollow, noai, noimageai, noarchive' },
+    );
+  }
 
-    if (isVulnScanner(request)) {
-      return new Response(
-        JSON.stringify({ statusCode: 403, error: 'Automated scanner blocked.' }),
+  // 3. Honeypot & deception trap endpoints (/llms.txt, /llms-full.txt, /.well-known/ai-plugin.json,
+  //    /_source-map, /api/v1/internal-export, /api/v1/dump, /*.map, /src/*, /.env, /wp-admin, etc.)
+  if (isHoneypotProbe(pathname)) {
+    const alertPromise = alertHoneypotTrigger(env, request, pathname, waitUntil);
+    if (waitUntil) waitUntil(alertPromise);
+    else await alertPromise;
+    return applyEnterpriseSecurityHeaders(generateDecoyResponse(pathname, clientIp), {
+      robots: 'noindex, nofollow, noai, noimageai, noarchive',
+    });
+  }
+
+  // 4. Automated vulnerability scanner block
+  if (isVulnScanner(request)) {
+    const strikeTask = recordSecurityStrike(env, request, 'VULN_SCANNER', request.headers.get('User-Agent') || '', waitUntil, 2);
+    if (waitUntil) waitUntil(strikeTask);
+    else await strikeTask;
+    return applyEnterpriseSecurityHeaders(
+      new Response(
+        JSON.stringify({
+          success: false,
+          statusCode: 403,
+          code: 'ERR_RLX_SCANNER_BLOCKED',
+          error: 'Automated vulnerability scanner blocked.',
+        }),
         {
           status: 403,
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
-            'X-Robots-Tag': 'noindex, nofollow',
+            'Cache-Control': 'no-store',
           },
         },
+      ),
+      { robots: 'noindex, nofollow, noai, noimageai, noarchive' },
+    );
+  }
+
+  // 5. Public health check fast-path (GET / HEAD /api/health — never break uptime checks!)
+  if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
+    const healthWaf = await inspectRequestWaf(request, url, { skipBody: true });
+    if (healthWaf.blocked) {
+      return applyEnterpriseSecurityHeaders(healthWaf.response, {
+        robots: 'noindex, nofollow, noai, noimageai, noarchive',
+      });
+    }
+    const healthRate = await executeSlidingWindowRateLimit(env, request, {
+      bucket: 'api-health',
+      maxRequests: 120,
+      windowSecs: 60,
+      waitUntil,
+    });
+    if (!healthRate.allowed) {
+      return applyEnterpriseSecurityHeaders(healthRate.response, {
+        robots: 'noindex, nofollow, noai, noimageai, noarchive',
+      });
+    }
+    const healthRes = await next();
+    return applyEnterpriseSecurityHeaders(healthRes, {
+      robots: 'noindex, nofollow, noai, noimageai, noarchive',
+    });
+  }
+
+  // 6. Public crawl-policy files (/robots.txt, /sitemap.xml)
+  if ((pathname === '/robots.txt' || pathname === '/sitemap.xml') && (method === 'GET' || method === 'HEAD')) {
+    const policyWaf = await inspectRequestWaf(request, url, { skipBody: true });
+    if (policyWaf.blocked) {
+      return applyEnterpriseSecurityHeaders(policyWaf.response, {
+        robots: 'noindex, nofollow, noai, noimageai, noarchive',
+      });
+    }
+    const policyRes = await next();
+    return applyEnterpriseSecurityHeaders(policyRes);
+  }
+
+  // 7. Heavy Anti-AI-Scraper, Anti-Site-Cloner & Crawler Scope Shield
+  const aiShield = evaluateAiShield(request, url);
+  if (aiShield.blocked) {
+    const strikeTask = recordSecurityStrike(
+      env,
+      request,
+      aiShield.attackType || 'AI_SHIELD_BLOCK',
+      `${aiShield.signature || 'unknown'} @ ${pathname}`,
+      waitUntil,
+      1,
+    );
+    if (waitUntil) waitUntil(strikeTask);
+    else await strikeTask;
+    return applyEnterpriseSecurityHeaders(aiShield.response, {
+      robots: 'noindex, nofollow, noai, noimageai, noarchive',
+    });
+  }
+
+  // 8. Enterprise Edge WAF & Max Body Size Guard (>32 KB -> 413)
+  const wafResult = await inspectRequestWaf(request, url, { maxBodyBytes: MAX_PAYLOAD_BYTES });
+  if (wafResult.blocked) {
+    if (wafResult.status !== 413) {
+      const strikeTask = recordSecurityStrike(
+        env,
+        request,
+        `WAF:${wafResult.attackType}`,
+        wafResult.snippet || pathname,
+        waitUntil,
+        1,
       );
+      if (waitUntil) waitUntil(strikeTask);
+      else await strikeTask;
     }
+    return applyEnterpriseSecurityHeaders(wafResult.response, {
+      robots: 'noindex, nofollow, noai, noimageai, noarchive',
+    });
+  }
 
-    // 4. API routes: attach enterprise security headers
-    if (url.pathname.startsWith('/api/')) {
+  // 9. Sliding-Window Per-IP Rate Limiting (separate limits for API mutations, API reads, assets, docs)
+  const ratePolicy = resolveRateLimitPolicy(method, pathname);
+  const rateResult = await executeSlidingWindowRateLimit(env, request, {
+    ...ratePolicy,
+    waitUntil,
+  });
+  if (!rateResult.allowed) {
+    return applyEnterpriseSecurityHeaders(rateResult.response, {
+      robots: 'noindex, nofollow, noai, noimageai, noarchive',
+    });
+  }
+
+  try {
+    // 10. API routes pass-through with enterprise headers & rate-limit telemetry
+    if (pathname.startsWith('/api/')) {
       const apiRes = await next();
-      return applyEnterpriseSecurityHeaders(apiRes);
+      const hardenedApi = applyEnterpriseSecurityHeaders(apiRes, {
+        robots: 'noindex, nofollow, noai, noimageai, noarchive',
+      });
+      if (typeof rateResult.limit === 'number') {
+        hardenedApi.headers.set('X-RateLimit-Limit', String(rateResult.limit));
+        hardenedApi.headers.set('X-RateLimit-Remaining', String(rateResult.remaining));
+      }
+      return hardenedApi;
     }
 
-    // 5. Canonical host redirect (www -> apex)
+    // 11. Canonical host redirect (www -> apex)
     if (url.hostname === 'www.relaxax.com') {
       url.hostname = 'relaxax.com';
       return Response.redirect(url.toString(), 301);
     }
 
-    // 6. Non-page static assets pass straight through
-    if (!isDocRequest) return next();
+    const isDocRequest =
+      (method === 'GET' || method === 'HEAD') &&
+      !pathname.startsWith('/api/') &&
+      (pathname === '/' || pathname.endsWith('.html') || !pathname.includes('.'));
 
-    // 7. PWA offline / 404 / mobile static pages pass through untouched
-    if (url.pathname === '/offline.html' || url.pathname === '/404.html' || url.pathname.startsWith('/mobile')) {
-      return next();
+    // 12. Anti-Tor / High-threat guard on production document requests
+    if (isDocRequest && !isLocal && isVpnOrProxy(request)) {
+      return applyEnterpriseSecurityHeaders(
+        generateVpnBlockScreen(url.searchParams.get('lang') || 'tr'),
+        { robots: 'noindex, nofollow, noai, noimageai, noarchive' },
+      );
     }
 
-    // 8. SPA root canonicalization
-    if (url.pathname !== '/') {
+    // 13. Legitimate static assets & PWA/mobile pages pass cleanly through
+    if (
+      !isDocRequest ||
+      STATIC_PASS_PATHS.has(pathname) ||
+      pathname.startsWith('/mobile') ||
+      pathname.startsWith('/images/') ||
+      pathname.startsWith('/videos/') ||
+      pathname.startsWith('/assets/')
+    ) {
+      const staticRes = await next();
+      const staticRobots =
+        pathname.startsWith('/assets/') || pathname === '/sw.js'
+          ? 'noindex, nofollow, noai, noimageai, noarchive'
+          : undefined;
+      return applyEnterpriseSecurityHeaders(staticRes, { robots: staticRobots });
+    }
+
+    // 14. SPA root canonicalization
+    if (pathname !== '/') {
       return Response.redirect(`${url.origin}/${url.search}`, 301);
     }
 
     const response = await next();
     const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('text/html')) return response;
+    if (!contentType.includes('text/html')) {
+      return applyEnterpriseSecurityHeaders(response);
+    }
 
     const langParam = (url.searchParams.get('lang') || '').toLowerCase();
     const cityObj = findCity(url.searchParams.get('city'));
     const lang = META[langParam] ? langParam : cityObj?.country === 'PL' ? 'pl' : 'tr';
 
-    const withHeaders = applyEnterpriseSecurityHeaders(response);
+    const withHeaders = applyEnterpriseSecurityHeaders(response, {
+      robots: 'noai, noimageai, noarchive',
+    });
     withHeaders.headers.set('Link', buildLinkHeader(lang, cityObj?.id));
     withHeaders.headers.append('Vary', 'User-Agent, Accept-Language');
 
-    if (!BOT_RE.test(userAgent)) return withHeaders;
+    const userAgent = request.headers.get('User-Agent') || '';
+    if (!isSeoOrSocialCrawler(userAgent)) {
+      return withHeaders;
+    }
 
-    // 9. Crawler-resolved HTML meta & JSON-LD
+    // 15. Legitimate search/social crawler-resolved HTML meta & JSON-LD
     const meta = cityObj ? buildCityMeta(cityObj, lang) : META[lang];
     const pageUrl = variantUrl(lang, cityObj?.id);
 
@@ -280,6 +488,6 @@ export async function onRequest(context) {
       .transform(withHeaders);
   } catch (edgeErr) {
     console.warn('[EDGE_MIDDLEWARE_FALLBACK]', edgeErr);
-    return context.next();
+    return applyEnterpriseSecurityHeaders(await next());
   }
 }

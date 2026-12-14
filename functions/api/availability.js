@@ -1,11 +1,14 @@
+import { executeCyberLoopSentinel, maskErrorMessage } from './_security.js';
 import {
-  createApiResponse,
+  attachSecurityHeaders,
+  checkEndpointRateLimit,
   createApiError,
-  handleOptionsCors,
+  createApiResponse,
   generateTraceId,
-  sanitizeString,
-  parseSafeDate,
+  handleOptionsCors,
   isPolandLocation,
+  parseSafeDate,
+  sanitizeString,
 } from './_utils.js';
 
 const STANDARD_SLOTS = ['09:00', '10:30', '13:00', '15:30', '17:00'];
@@ -26,19 +29,18 @@ function getLocalHourAndDate(timeZone) {
   return { localDate: dateParts, localHour: parseInt(hourStr, 10) || 0 };
 }
 
-function buildAvailability(city, rawDate) {
+function buildAvailability(city, parsedDate) {
   const isPL = isPolandLocation(city);
   const timeZone = isPL ? 'Europe/Warsaw' : 'Europe/Istanbul';
-  const parsed = parseSafeDate(rawDate);
   const { localDate, localHour } = getLocalHourAndDate(timeZone);
-  const isToday = parsed.dateString === localDate;
-  const isPast = parsed.dateString < localDate;
+  const isToday = parsedDate.dateString === localDate;
+  const isPast = parsedDate.dateString < localDate;
 
   const slots = STANDARD_SLOTS.map((time, idx) => {
     const slotHour = parseInt(time.split(':')[0], 10);
     const available = !isPast && (!isToday || slotHour >= localHour + 2);
-    // Deterministic realistic capacity based on date+slot (no random flicker!)
-    const seed = (parsed.dateString.charCodeAt(9) || 3) + idx;
+    // Deterministic realistic capacity based on date+slot (no random flicker)
+    const seed = (parsedDate.dateString.charCodeAt(9) || 3) + idx;
     const capacityLeft = available ? 2 + (seed % 3) : 0;
     return { time, available, capacityLeft };
   });
@@ -46,20 +48,53 @@ function buildAvailability(city, rawDate) {
   return {
     success: true,
     city: city || 'Istanbul',
-    date: parsed.dateString,
+    date: parsedDate.dateString,
     timeZone,
     slots,
   };
 }
 
 export async function onRequestGet(context) {
-  const origin = context.request.headers.get('Origin') || '';
-  const url = new URL(context.request.url);
-  const city = sanitizeString(url.searchParams.get('city') || 'Istanbul', 64);
-  const date = sanitizeString(url.searchParams.get('date') || '', 20);
-  return createApiResponse(buildAvailability(city, date), 200, origin, generateTraceId('avl'), {
-    'Cache-Control': 'no-store',
-  });
+  const { request, env } = context;
+  const origin = request.headers.get('Origin') || '';
+  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : null;
+  const traceId = generateTraceId('avl');
+
+  try {
+    const rate = await checkEndpointRateLimit(env, request, {
+      scope: 'availability_get',
+      maxRequests: 40,
+      windowSecs: 60,
+      origin,
+      traceId,
+    });
+    if (!rate.allowed) return rate.response;
+
+    const url = new URL(request.url);
+    const rawParams = {
+      city: url.searchParams.get('city') || '',
+      date: url.searchParams.get('date') || '',
+      lang: url.searchParams.get('lang') || '',
+    };
+
+    const cyberCheck = await executeCyberLoopSentinel(env, request, rawParams, waitUntil);
+    if (cyberCheck.blocked) {
+      return attachSecurityHeaders(cyberCheck.response, origin, 'GET, OPTIONS');
+    }
+
+    const city = sanitizeString(rawParams.city || 'Istanbul', 64) || 'Istanbul';
+    const rawDate = sanitizeString(rawParams.date || '', 20);
+    const parsedDate = parseSafeDate(rawDate);
+    if (parsedDate.provided && !parsedDate.isValid) {
+      return createApiError('Geçersiz tarih formatı (YYYY-AA-GG).', 400, traceId, null, origin);
+    }
+
+    return createApiResponse(buildAvailability(city, parsedDate), 200, origin, traceId, {
+      'Cache-Control': 'no-store',
+    });
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
+  }
 }
 
 export async function onRequestOptions(context) {

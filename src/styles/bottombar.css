@@ -1,0 +1,206 @@
+/* ============================================================================
+   FIXED 3-TAB LUXURY BOTTOM NAVIGATION BAR (Keşfet · Canlı Takip · Satın Alım)
+   Matches mobile-app/App.js editorial aesthetic across all viewports.
+   ============================================================================ */
+
+.rx-bottombar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: rgba(255, 255, 255, 0.95);
+  border-top: 1px solid var(--line-2);
+  box-shadow: 0 -10px 30px rgba(24, 22, 19, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition:
+    background-color 0.28s var(--ease),
+    border-color 0.28s var(--ease),
+    box-shadow 0.28s var(--ease),
+    opacity 0.22s var(--ease),
+    transform 0.22s var(--ease),
+    visibility 0.22s var(--ease);
+}
+
+.rx-bottombar.is-dark {
+  background: rgba(7, 11, 20, 0.95);
+  border-color: rgba(251, 191, 36, 0.32);
+  box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.5);
+}
+
+body.rx-lock .rx-bottombar {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateY(18px);
+}
+
+.rx-bottombar__inner {
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rx-bottombar__tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 50px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    color 0.2s var(--ease),
+    background-color 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    transform 0.16s var(--ease);
+}
+
+.rx-bottombar__tab:hover {
+  color: var(--ink);
+  background: rgba(24, 22, 19, 0.04);
+}
+
+.rx-bottombar__tab.is-active {
+  color: var(--gold-2);
+  background: rgba(155, 112, 36, 0.09);
+  border-color: rgba(155, 112, 36, 0.24);
+}
+
+.rx-bottombar.is-dark .rx-bottombar__tab {
+  color: #94a3b8;
+}
+
+.rx-bottombar.is-dark .rx-bottombar__tab:hover {
+  color: #f4efe6;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rx-bottombar.is-dark .rx-bottombar__tab.is-active {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.36);
+}
+
+.rx-bottombar__icon-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.rx-bottombar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.rx-bottombar__tab.is-active .rx-bottombar__icon svg {
+  stroke-width: 2.25;
+}
+
+.rx-bottombar__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fde68a;
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.rx-bottombar__tab.is-active .rx-bottombar__badge {
+  background: #fbbf24;
+  color: #070b14;
+}
+
+.rx-bottombar.is-dark .rx-bottombar__badge {
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.rx-bottombar.is-dark .rx-bottombar__tab.is-active .rx-bottombar__badge {
+  background: #fbbf24;
+  border-color: #fbbf24;
+  color: #070b14;
+}
+
+.rx-bottombar__label {
+  font-family: var(--f-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.rx-bottombar__tab.is-active .rx-bottombar__label {
+  font-weight: 700;
+}
+
+/* Desktop Floating Editorial Dock Presentation */
+@media (min-width: 768px) {
+  .rx-bottombar {
+    left: 50%;
+    right: auto;
+    bottom: 14px;
+    width: min(520px, calc(100vw - 32px));
+    padding: 7px 10px;
+    border: 1px solid var(--line-2);
+    border-radius: 22px;
+    box-shadow: 0 20px 54px rgba(24, 22, 19, 0.16);
+    transform: translateX(-50%);
+  }
+
+  .rx-bottombar.is-dark {
+    border-color: rgba(251, 191, 36, 0.36);
+    box-shadow: 0 22px 58px rgba(0, 0, 0, 0.62);
+  }
+
+  body.rx-lock .rx-bottombar {
+    transform: translate(-50%, 18px);
+  }
+
+  .rx-bottombar__label {
+    font-size: 11.5px;
+  }
+}
+
+/* Guarantee zero overlap with Canlı Destek FAB, Toasts, and Footer */
+.rx-support-fab {
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+.rx-toast-wrap {
+  bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+}
+
+.rx-ftr {
+  padding-bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+}

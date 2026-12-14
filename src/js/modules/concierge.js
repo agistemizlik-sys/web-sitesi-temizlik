@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { escapeHTML } from './ui.js';
+import { getClientIntegrityHeaders, isFortressLocked } from '../security/fortress.js';
 
 export function initConcierge({ getDict, getLang }) {
   const dashDateLabel = document.getElementById('dashDateLabel');
@@ -74,12 +75,17 @@ export function initConcierge({ getDict, getLang }) {
   }
 
   async function lookupOrder(rawCode) {
-    if (!trackResult) return;
+    if (!trackResult || isFortressLocked()) return;
     const code = String(rawCode || '').trim().toUpperCase();
     const dict = getDict();
 
     if (!code || code.length < 5) {
       trackResult.innerHTML = `<p class="rx-track-empty">${escapeHTML(dict.concierge.trackEmptyHint)}</p>`;
+      return;
+    }
+
+    if (!/^[A-Z0-9-]{4,32}$/.test(code)) {
+      trackResult.innerHTML = `<p class="rx-track-empty rx-track-empty--err">${escapeHTML(dict.concierge.trackNotFound)}</p>`;
       return;
     }
 
@@ -98,8 +104,8 @@ export function initConcierge({ getDict, getLang }) {
 
     // 2. Query authoritative backend /api/orders?code=...
     try {
-      const res = await fetch(`/api/orders?code=${encodeURIComponent(code)}`, {
-        headers: { Accept: 'application/json' },
+      const res = await fetch('/api/orders?code=' + encodeURIComponent(code), {
+        headers: getClientIntegrityHeaders({ Accept: 'application/json' }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -150,6 +156,11 @@ export function initConcierge({ getDict, getLang }) {
     lookupOrder(code) {
       if (trackInput) trackInput.value = code;
       lookupOrder(code);
+    },
+    trackOrderCode(code) {
+      if (trackInput) trackInput.value = code;
+      lookupOrder(code);
+      document.getElementById('canli-akis')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
   };
 }

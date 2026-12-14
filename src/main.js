@@ -1,7 +1,9 @@
-// ============================================================================
-// RELAXAX — Clean Application Entry Point
-// ============================================================================
-
+import {
+  initFortress,
+  getClientIntegrityHeaders,
+  readHoneypotValue,
+  isFortressLocked,
+} from './js/security/fortress.js';
 import { SERVICES, formatMoney } from './js/data/pricing.js';
 import { COUNTRIES, CITIES, COMPANY, formatCityEta } from './js/data/cities.js';
 import { TRANSLATIONS, getDict } from './js/data/translations.js';
@@ -12,6 +14,12 @@ import { initConcierge } from './js/modules/concierge.js';
 import { initBooking } from './js/modules/booking.js';
 
 const LANG_KEY = 'relaxax_language';
+const BOTTOM_BAR_LABELS = {
+  tr: { explore: 'Keşfet', track: 'Canlı Takip', book: 'Satın Alım' },
+  en: { explore: 'Explore', track: 'Live Track', book: 'Book Now' },
+  pl: { explore: 'Odkryj', track: 'Śledź', book: 'Zamów' },
+  de: { explore: 'Entdecken', track: 'Live-Status', book: 'Buchen' },
+};
 
 function resolveInitialLang() {
   const params = new URLSearchParams(window.location.search);
@@ -34,6 +42,9 @@ function resolvePath(obj, dotPath) {
 }
 
 function bootstrap() {
+  initFortress();
+  if (isFortressLocked()) return;
+
   let currentLang = resolveInitialLang();
   let activeCountryTab = currentLang === 'pl' ? 'PL' : 'TR';
 
@@ -259,6 +270,16 @@ function bootstrap() {
     renderCountries();
   }
 
+  function syncBottomBarLabels() {
+    const labels = BOTTOM_BAR_LABELS[currentLang] || BOTTOM_BAR_LABELS.tr;
+    const exploreEl = document.getElementById('bottomTabExploreLabel');
+    const trackEl = document.getElementById('bottomTabTrackLabel');
+    const bookEl = document.getElementById('bottomTabBookLabel');
+    if (exploreEl) exploreEl.textContent = labels.explore;
+    if (trackEl) trackEl.textContent = labels.track;
+    if (bookEl) bookEl.textContent = labels.book;
+  }
+
   function applyLanguage(nextLang) {
     if (!TRANSLATIONS[nextLang]) return;
     currentLang = nextLang;
@@ -269,6 +290,7 @@ function bootstrap() {
     }
     syncMeta();
     applyStaticTranslations();
+    syncBottomBarLabels();
     syncCountryTabsUi();
     renderServices();
     renderPackages();
@@ -344,10 +366,12 @@ function bootstrap() {
 
   document.getElementById('vipForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = String(document.getElementById('vipName')?.value || '').trim();
-    const phone = String(document.getElementById('vipPhone')?.value || '').trim();
-    const city = String(document.getElementById('vipCity')?.value || 'İstanbul').trim();
-    const notes = String(document.getElementById('vipNotes')?.value || '').trim();
+    if (isFortressLocked()) return;
+    const name = String(document.getElementById('vipName')?.value || '').trim().slice(0, 120);
+    const phone = String(document.getElementById('vipPhone')?.value || '').trim().slice(0, 40);
+    const city = String(document.getElementById('vipCity')?.value || 'İstanbul').trim().slice(0, 60);
+    const notes = String(document.getElementById('vipNotes')?.value || '').trim().slice(0, 1000);
+    const companyWebsiteUrl = readHoneypotValue(e.target);
 
     if (name.length < 2 || phone.replace(/\D/g, '').length < 9) {
       showToast('Lütfen ad/firma ve geçerli telefon bilgisi girin.', 'error');
@@ -360,7 +384,7 @@ function bootstrap() {
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getClientIntegrityHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           name,
           phone,
@@ -368,6 +392,7 @@ function bootstrap() {
           subject: 'VIP & Kurumsal Teklif Talebi',
           message: notes || `VIP & Kurumsal teklif talebi (${city})`,
           type: 'vip_concierge',
+          company_website_url: companyWebsiteUrl,
         }),
       });
       if (!res.ok) throw new Error('contact_failed');
@@ -380,6 +405,71 @@ function bootstrap() {
       if (submit) submit.disabled = false;
     }
   });
+
+  // Wire 3-Tab Fixed Bottom Navigation Bar (Keşfet · Canlı Takip · Satın Alım)
+  const bottomBar = document.getElementById('siteBottomBar');
+  if (bottomBar) {
+    const bottomTabs = Array.from(bottomBar.querySelectorAll('[data-bottom-tab]'));
+    const calcSec = document.getElementById('hesapla');
+    const trackSec = document.getElementById('canli-akis');
+    const footerEl = document.querySelector('footer.rx-ftr');
+
+    const setActiveBottomTab = (tabId) => {
+      bottomTabs.forEach((btn) => {
+        const active = btn.dataset.bottomTab === tabId;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    };
+
+    bottomBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bottom-tab]');
+      if (!btn) return;
+      const tabId = btn.dataset.bottomTab;
+      setActiveBottomTab(tabId);
+      if (tabId === 'explore') {
+        const citiesSec = document.getElementById('sehirler');
+        const citiesRect = citiesSec?.getBoundingClientRect();
+        const alreadyNearCities = citiesRect && Math.abs(citiesRect.top) < 160;
+        const target = alreadyNearCities ? document.getElementById('ev-turu') : citiesSec || document.getElementById('ev-turu');
+        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        const targetId = btn.dataset.scrollTarget;
+        if (targetId) {
+          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+
+    let bottomTick = false;
+    const syncBottomBarScroll = () => {
+      bottomTick = false;
+      const vh = window.innerHeight || 800;
+      const mid = vh * 0.48;
+      const calcRect = calcSec?.getBoundingClientRect();
+      const trackRect = trackSec?.getBoundingClientRect();
+      const ftrRect = footerEl?.getBoundingClientRect();
+
+      const inCalc = Boolean(calcRect && calcRect.top <= mid && calcRect.bottom >= vh * 0.2);
+      const inTrack = Boolean(trackRect && trackRect.top <= mid && trackRect.bottom >= vh * 0.2);
+      setActiveBottomTab(inCalc ? 'book' : inTrack ? 'track' : 'explore');
+
+      const overCalcDark = Boolean(calcRect && calcRect.top <= vh - 24 && calcRect.bottom >= vh - 86);
+      const overFooterDark = Boolean(ftrRect && ftrRect.top <= vh - 24);
+      bottomBar.classList.toggle('is-dark', overCalcDark || overFooterDark);
+    };
+
+    const scheduleBottomSync = () => {
+      if (!bottomTick) {
+        bottomTick = true;
+        window.requestAnimationFrame(syncBottomBarScroll);
+      }
+    };
+
+    window.addEventListener('scroll', scheduleBottomSync, { passive: true });
+    window.addEventListener('resize', scheduleBottomSync, { passive: true });
+    syncBottomBarScroll();
+  }
 
   // Handle URL deep links (?city=..., ?action=booking)
   const params = new URLSearchParams(window.location.search);
@@ -416,8 +506,10 @@ function bootstrap() {
   }
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrap, { once: true });
-} else {
-  bootstrap();
+if (!isFortressLocked()) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap, { once: true });
+  } else {
+    bootstrap();
+  }
 }

@@ -15,6 +15,7 @@ import {
 import { CITIES, getCityById, buildWhatsAppUrl } from '../data/cities.js';
 import { escapeHTML, showToast, copyToClipboard } from './ui.js';
 import { trackConversion } from '../tracking.js';
+import { readHoneypotValue, isFortressLocked } from '../security/fortress.js';
 import {
   DEFAULT_SLOTS,
   formatDateISO,
@@ -64,12 +65,21 @@ function loadDraftState() {
       if (Number.isFinite(saved.sqm)) state.sqm = Math.min(450, Math.max(40, saved.sqm));
       if (typeof saved.villa === 'boolean') state.villa = saved.villa;
       if (saved.frequency && FREQUENCIES[saved.frequency]) state.frequency = saved.frequency;
-      if (Array.isArray(saved.extras)) state.extras = new Set(saved.extras);
-      if (saved.extraQuantities && typeof saved.extraQuantities === 'object') {
-        state.extraQuantities = saved.extraQuantities;
+      if (Array.isArray(saved.extras)) {
+        state.extras = new Set(saved.extras.filter((id) => typeof id === 'string' && EXTRAS[id]));
       }
-      if (saved.city) state.city = getCityById(saved.city).id;
-      if (saved.district) state.district = saved.district;
+      if (saved.extraQuantities && typeof saved.extraQuantities === 'object' && !Array.isArray(saved.extraQuantities)) {
+        const cleanQty = {};
+        for (const [k, v] of Object.entries(saved.extraQuantities)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          if (!EXTRAS[k]) continue;
+          const n = Number(v);
+          if (Number.isFinite(n)) cleanQty[k] = Math.min(12, Math.max(1, Math.round(n)));
+        }
+        state.extraQuantities = cleanQty;
+      }
+      if (typeof saved.city === 'string' && saved.city) state.city = getCityById(saved.city).id;
+      if (typeof saved.district === 'string' && saved.district) state.district = saved.district.slice(0, 80);
     }
   } catch {
     // Ignore malformed draft
@@ -334,7 +344,9 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     setTxt('sumFreq', `-${formatMoney(q.frequencyDiscount, q.currency)}`);
     setHidden('sumPromoRow', q.promoDiscount <= 0);
     setTxt('sumPromo', `-${formatMoney(q.promoDiscount, q.currency)}`);
-    setTxt('sumTotal', formatMoney(q.total, q.currency));
+    const formattedTotal = formatMoney(q.total, q.currency);
+    setTxt('sumTotal', formattedTotal);
+    setTxt('bottomBarPriceBadge', formattedTotal);
     setTxt('sumStaff', `${q.staffCount} ${dict.booking.personUnit}`);
     setTxt('sumDuration', `${String(q.durationHours).replace('.', ',')} ${dict.booking.hourUnit}`);
 
@@ -595,6 +607,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
   // Submission
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isFortressLocked()) return;
     const dict = getDict();
     const lang = getLang();
 
@@ -630,20 +643,21 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     const quote = getCurrentQuote();
     const serviceTitle = dict.services.items[quote.service]?.title || quote.service;
     const cityObj = getCityById(state.city);
+    const companyWebsiteUrl = readHoneypotValue(form);
 
     const payload = {
       orderCode: generateOrderCode(),
-      name,
-      phone,
-      email,
+      name: name.slice(0, 120),
+      phone: phone.slice(0, 40),
+      email: email.slice(0, 120),
       city: cityObj.id,
       district: state.district,
-      address,
-      notes,
+      address: address.slice(0, 300),
+      notes: notes.slice(0, 1000),
       customerType: state.customerType,
-      companyName: document.getElementById('companyName')?.value?.trim() || '',
-      taxOffice: document.getElementById('taxOffice')?.value?.trim() || '',
-      taxNumber: document.getElementById('taxNumber')?.value?.trim() || '',
+      companyName: String(document.getElementById('companyName')?.value || '').trim().slice(0, 160),
+      taxOffice: String(document.getElementById('taxOffice')?.value || '').trim().slice(0, 100),
+      taxNumber: String(document.getElementById('taxNumber')?.value || '').trim().slice(0, 40),
       serviceType: quote.service,
       service: serviceTitle,
       rooms: state.rooms,
@@ -667,6 +681,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       lang,
       status: dict.concierge.trackStages?.[0] || 'Planlandı',
       createdAt: new Date().toISOString(),
+      company_website_url: companyWebsiteUrl,
     };
 
     if (el.submitBtn) {

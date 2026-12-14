@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:audit": "node -e \"import('node:fs').then(fs=>{const d='dist/assets';const f=fs.readdirSync(d);if(f.some(x=>x.endsWith('.map')))throw new Error('map found');for(const n of f.filter(x=>x.endsWith('.js'))){const c=fs.readFileSync(d+'/'+n,'utf8');if(/\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(/.test(c))throw new Error('CSP eval violation in '+n);}console.log('dist audit OK:',f);})\"",
     "preview": "vite preview"
   },
   "devDependencies": {

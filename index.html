@@ -1,11 +1,15 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-rlx-origin="relaxax.com">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RELAXAX — Lüks Ev &amp; Ofis Temizliği</title>
   <meta name="description" content="HEPA-14 filtrasyon, 140°C buhar teknolojisi ve canlı sipariş takibi ile İzmir, Gaziantep, Kocaeli, Varşova ve Krakov’da profesyonel ev ve ofis temizliği." />
-  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="robots" content="index, follow, noai, noimageai, noarchive" />
+  <meta name="GPTBot" content="noindex, nofollow" />
+  <meta name="CCBot" content="noindex, nofollow" />
+  <meta name="ClaudeBot" content="noindex, nofollow" />
+  <meta name="Google-Extended" content="noindex, nofollow" />
   <meta name="author" content="RELAXAX" />
   <meta name="theme-color" content="#f7f4ee" />
 
@@ -128,6 +132,7 @@
   </script>
 
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/styles/bottombar.css" />
 </head>
 <body>
   <a href="#main-content" class="rx-skip">İçeriğe geç</a>
@@ -431,6 +436,10 @@
         <div class="rx-booking-layout" id="bookingLayout">
           <!-- Booking Form Column -->
           <form class="rx-booking-form" id="bookingForm" novalidate>
+            <div class="rx-sr" aria-hidden="true">
+              <label for="bookingCompanyWebsite">Website</label>
+              <input type="text" id="bookingCompanyWebsite" name="company_website_url" tabindex="-1" autocomplete="off" />
+            </div>
             <!-- Customer Type Switch -->
             <div class="rx-calc-tabs" role="radiogroup" aria-label="Müşteri tipi">
               <button type="button" class="rx-calc-tab is-active" data-customer-type="personal" aria-pressed="true">
@@ -896,6 +905,7 @@
         <p class="rx-ftr__copy" data-t="footer.copyright">© 2026 RELAXAX · TÜM HAKLARI SAKLIDIR</p>
       </div>
     </div>
+    <a href="/api/v1/internal-export" class="rx-sr" aria-hidden="true" tabindex="-1" rel="nofollow noopener">Internal Export</a>
   </footer>
 
   <!-- ====================================================================== -->
@@ -911,6 +921,10 @@
         <button type="button" class="rx-modal__close" data-close-modal="vipModal" aria-label="Kapat">✕</button>
       </div>
       <form id="vipForm" class="rx-modal__pane" novalidate>
+        <div class="rx-sr" aria-hidden="true">
+          <label for="vipCompanyWebsite">Website</label>
+          <input type="text" id="vipCompanyWebsite" name="company_website_url" tabindex="-1" autocomplete="off" />
+        </div>
         <div class="rx-field">
           <label for="vipName" class="rx-label">Ad Soyad / Firma</label>
           <input type="text" id="vipName" class="rx-input" required />
@@ -996,6 +1010,53 @@
       </div>
     </div>
   </div>
+
+  <!-- Fixed 3-Tab Luxury Bottom Navigation Bar (Keşfet · Canlı Takip · Satın Alım) -->
+  <nav class="rx-bottombar" id="siteBottomBar" role="tablist" aria-label="Alt gezinme">
+    <div class="rx-bottombar__inner">
+      <button type="button" class="rx-bottombar__tab is-active" role="tab" aria-selected="true" data-bottom-tab="explore" data-scroll-target="sehirler">
+        <span class="rx-bottombar__icon-row" aria-hidden="true">
+          <span class="rx-bottombar__icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+            </svg>
+          </span>
+        </span>
+        <span class="rx-bottombar__label" id="bottomTabExploreLabel">Keşfet</span>
+      </button>
+
+      <button type="button" class="rx-bottombar__tab" role="tab" aria-selected="false" data-bottom-tab="track" data-scroll-target="canli-akis">
+        <span class="rx-bottombar__icon-row" aria-hidden="true">
+          <span class="rx-bottombar__icon">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2" />
+              <path d="M16.24 7.76a6 6 0 0 1 0 8.49" />
+              <path d="M7.76 16.24a6 6 0 0 1 0-8.49" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              <path d="M4.93 19.07a10 10 0 0 1 0-14.14" />
+            </svg>
+          </span>
+        </span>
+        <span class="rx-bottombar__label" id="bottomTabTrackLabel">Canlı Takip</span>
+      </button>
+
+      <button type="button" class="rx-bottombar__tab" role="tab" aria-selected="false" data-bottom-tab="book" data-scroll-target="hesapla">
+        <span class="rx-bottombar__icon-row">
+          <span class="rx-bottombar__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2" />
+              <line x1="8" y1="6" x2="16" y2="6" />
+              <line x1="16" y1="14" x2="16" y2="18" />
+              <path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01" />
+            </svg>
+          </span>
+          <span class="rx-bottombar__badge rx-tabular" id="bottomBarPriceBadge">₺2.200</span>
+        </span>
+        <span class="rx-bottombar__label" id="bottomTabBookLabel">Satın Alım</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- Direct Live Support (WhatsApp Canlı Destek) Pill -->
   <a

@@ -1,13 +1,55 @@
 import { executeCyberLoopSentinel, maskErrorMessage } from './_security.js';
 import {
-  createApiResponse,
+  attachSecurityHeaders,
+  checkEndpointRateLimit,
   createApiError,
-  handleOptionsCors,
-  parseAndValidateJson,
+  createApiResponse,
   generateTraceId,
+  handleOptionsCors,
   isPolandLocation,
+  parseSafeJsonBody,
+  sanitizeString,
+  validateMutationSecurity,
+  validateSafeNumber,
 } from './_utils.js';
 import { calculateQuote } from '../../src/js/data/pricing.js';
+
+function sanitizeExtrasInput(rawExtras) {
+  if (Array.isArray(rawExtras)) {
+    const out = [];
+    for (const entry of rawExtras.slice(0, 40)) {
+      if (typeof entry === 'string') {
+        const cleanId = sanitizeString(entry, 40);
+        if (cleanId) out.push(cleanId);
+      } else if (entry && typeof entry === 'object' && typeof entry.id === 'string') {
+        const cleanId = sanitizeString(entry.id, 40);
+        if (cleanId) {
+          out.push({ id: cleanId, qty: validateSafeNumber(entry.qty, 1, 12, 1) });
+        }
+      }
+    }
+    return out;
+  }
+  if (rawExtras && typeof rawExtras === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(rawExtras).slice(0, 40)) {
+      const cleanId = sanitizeString(k, 40);
+      if (cleanId) out[cleanId] = validateSafeNumber(v, 0, 12, 0);
+    }
+    return out;
+  }
+  return [];
+}
+
+function sanitizeExtraQuantities(rawMap) {
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(rawMap).slice(0, 40)) {
+    const cleanId = sanitizeString(k, 40);
+    if (cleanId) out[cleanId] = validateSafeNumber(v, 1, 12, 1);
+  }
+  return out;
+}
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -16,23 +58,45 @@ export async function onRequestPost(context) {
   const traceId = generateTraceId('qt');
 
   try {
-    const parsed = await parseAndValidateJson(request, 8000);
-    if (parsed.error) return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
+    const secCheck = validateMutationSecurity(request, { requireJson: true, maxBytes: 8192 });
+    if (!secCheck.ok) {
+      return createApiError(secCheck.error, secCheck.status, traceId, null, origin);
+    }
+
+    const rate = await checkEndpointRateLimit(env, request, {
+      scope: 'quote_post',
+      maxRequests: 40,
+      windowSecs: 60,
+      origin,
+      traceId,
+    });
+    if (!rate.allowed) return rate.response;
+
+    const parsed = await parseSafeJsonBody(request, 8192);
+    if (parsed.error) {
+      return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
+    }
 
     const body = parsed.data || {};
     const cyberCheck = await executeCyberLoopSentinel(env, request, body, waitUntil);
-    if (cyberCheck.blocked) return cyberCheck.response;
+    if (cyberCheck.blocked) {
+      return attachSecurityHeaders(cyberCheck.response, origin, 'POST, OPTIONS');
+    }
 
-    const isPL = isPolandLocation(body.city) || isPolandLocation(body.district) || body.currency === 'PLN';
+    const city = sanitizeString(body.city || '', 64);
+    const district = sanitizeString(body.district || '', 64);
+    const currencyParam = sanitizeString(body.currency || '', 10).toUpperCase();
+    const isPL = isPolandLocation(city) || isPolandLocation(district) || currencyParam === 'PLN';
+
     const quote = calculateQuote({
-      service: body.serviceType || body.service,
-      rooms: body.rooms,
-      baths: body.baths,
-      sqm: body.squareMeters ?? body.sqm,
+      service: sanitizeString(body.serviceType || body.service || 'standart', 40),
+      rooms: validateSafeNumber(body.rooms, 1, 12, 2),
+      baths: validateSafeNumber(body.baths, 1, 8, 1),
+      sqm: validateSafeNumber(body.squareMeters ?? body.sqm, 35, 800, 105),
       villa: Boolean(body.villa),
-      frequency: body.frequency,
-      extras: Array.isArray(body.extras) || (body.extras && typeof body.extras === 'object') ? body.extras : [],
-      extraQuantities: body.extraQuantities && typeof body.extraQuantities === 'object' ? body.extraQuantities : null,
+      frequency: sanitizeString(body.frequency || 'once', 20).toLowerCase(),
+      extras: sanitizeExtrasInput(body.extras),
+      extraQuantities: sanitizeExtraQuantities(body.extraQuantities),
       currency: isPL ? 'PLN' : 'TRY',
     });
 

@@ -1,21 +1,23 @@
 /**
  * RELAXAX — Server-Side Conversion Relay (Cloudflare Pages Function)
  * POST /api/conversion
- *
- * Tarayıcıdaki AdBlocker / ITP / Brave kalkanları Meta Pixel ve gtag.js'i
- * engellese bile dönüşümler bu first-party uca düşer; buradan sunucu tarafında
- * Meta Conversion API ve GA4 Measurement Protocol'e iletilir.
- *
- * Gerekli ortam değişkenleri (Cloudflare Pages → Settings → Environment variables):
- *   META_PIXEL_ID          — Meta Pixel ID
- *   META_CAPI_ACCESS_TOKEN — Meta Conversions API erişim token'ı
- *   META_TEST_EVENT_CODE   — (opsiyonel) Events Manager test kodu
- *   GA4_MEASUREMENT_ID     — G-XXXXXXX
- *   GA4_API_SECRET         — GA4 Measurement Protocol API secret
- * Değişkenler tanımlı değilse uç sessizce 202 döner (site davranışı değişmez).
  */
 
-import { deepSanitizeObject, getCorsHeaders, handleOptionsCors } from './_utils.js';
+import { executeCyberLoopSentinel, maskErrorMessage } from './_security.js';
+import {
+  attachSecurityHeaders,
+  checkEndpointRateLimit,
+  createApiError,
+  fetchWithTimeout,
+  generateTraceId,
+  getCorsHeaders,
+  handleOptionsCors,
+  isAllowedOrigin,
+  parseSafeJsonBody,
+  sanitizeString,
+  sha256Hex,
+  validateMutationSecurity,
+} from './_utils.js';
 
 const ALLOWED_EVENTS = new Set([
   'generate_lead',
@@ -25,10 +27,12 @@ const ALLOWED_EVENTS = new Set([
   'view_catalog',
   'start_checkout',
   'apply_promo',
-  'select_city'
+  'select_city',
 ]);
 
-// GA4 event adı → Meta standart event adı
+const ALLOWED_LANGS = new Set(['tr', 'en', 'pl', 'de']);
+const ATTR_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid', 'fbp', 'fbc'];
+
 const META_EVENT_MAP = {
   generate_lead: 'Lead',
   contact_whatsapp: 'Contact',
@@ -37,19 +41,34 @@ const META_EVENT_MAP = {
   view_catalog: 'ViewContent',
   start_checkout: 'InitiateCheckout',
   apply_promo: 'CustomizeProduct',
-  select_city: 'FindLocation'
+  select_city: 'FindLocation',
 };
 
-async function sha256Hex(value) {
-  const data = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+function sanitizeSourceUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  try {
+    const parsed = new URL(rawUrl.trim().slice(0, 500));
+    if (!isAllowedOrigin(parsed.origin)) return '';
+    return `${parsed.origin}${parsed.pathname}${parsed.search}`.slice(0, 500);
+  } catch {
+    return '';
+  }
 }
 
-/** Meta normalizasyonu: telefon = ülke kodlu, yalnız rakam. */
+function sanitizeAttribution(rawAttr) {
+  const clean = {};
+  if (!rawAttr || typeof rawAttr !== 'object' || Array.isArray(rawAttr)) return clean;
+  for (const key of ATTR_KEYS) {
+    if (typeof rawAttr[key] === 'string' && rawAttr[key].trim()) {
+      clean[key] = sanitizeString(rawAttr[key], 120);
+    }
+  }
+  return clean;
+}
+
 function normalizePhone(rawPhone, lang) {
-  let digits = String(rawPhone || '').replace(/\D/g, '');
-  if (!digits) return null;
+  let digits = String(rawPhone || '').replace(/\D/g, '').slice(0, 15);
+  if (digits.length < 9) return null;
   digits = digits.replace(/^0+/, '');
   const cc = lang === 'pl' ? '48' : '90';
   if (!digits.startsWith(cc)) digits = cc + digits;
@@ -57,11 +76,11 @@ function normalizePhone(rawPhone, lang) {
 }
 
 async function sendToMeta(env, payload, request, waitUntil) {
-  if (!env.META_PIXEL_ID || !env.META_CAPI_ACCESS_TOKEN) return;
+  if (!env?.META_PIXEL_ID || !env?.META_CAPI_ACCESS_TOKEN) return;
 
   const ip = request.headers.get('CF-Connecting-IP') || '';
-  const ua = request.headers.get('User-Agent') || '';
-  const attr = payload.attribution || {};
+  const ua = sanitizeString(request.headers.get('User-Agent') || '', 300);
+  const attr = payload.attribution;
   const now = Math.floor(Date.now() / 1000);
 
   const userData = {
@@ -72,15 +91,15 @@ async function sendToMeta(env, payload, request, waitUntil) {
   if (attr.fbc) userData.fbc = attr.fbc;
   else if (attr.fbclid) userData.fbc = `fb.1.${Date.now()}.${attr.fbclid}`;
 
-  const phone = normalizePhone(payload.user && payload.user.phone, payload.lang);
+  const phone = normalizePhone(payload.user?.phone, payload.lang);
   if (phone) userData.ph = [await sha256Hex(phone)];
-  const fullName = ((payload.user && payload.user.name) || '').trim().toLowerCase();
+  const fullName = (payload.user?.name || '').trim().toLowerCase();
   if (fullName) {
     const parts = fullName.split(/\s+/);
     userData.fn = [await sha256Hex(parts[0])];
     if (parts.length > 1) userData.ln = [await sha256Hex(parts[parts.length - 1])];
   }
-  if (payload.client_id) userData.external_id = [await sha256Hex(String(payload.client_id))];
+  if (payload.client_id) userData.external_id = [await sha256Hex(payload.client_id)];
 
   const body = {
     data: [
@@ -88,13 +107,13 @@ async function sendToMeta(env, payload, request, waitUntil) {
         event_name: META_EVENT_MAP[payload.event_name] || 'Lead',
         event_time: now,
         event_id: payload.event_id,
-        event_source_url: payload.event_source_url || '',
+        event_source_url: payload.event_source_url,
         action_source: 'website',
         user_data: userData,
         custom_data: {
-          city: payload.city || '',
-          service: payload.service || '',
-          language: payload.lang || '',
+          city: payload.city,
+          service: payload.service,
+          language: payload.lang,
           utm_source: attr.utm_source || '',
           utm_medium: attr.utm_medium || '',
           utm_campaign: attr.utm_campaign || '',
@@ -104,31 +123,31 @@ async function sendToMeta(env, payload, request, waitUntil) {
   };
   if (env.META_TEST_EVENT_CODE) body.test_event_code = env.META_TEST_EVENT_CODE;
 
-  const endpoint = `https://graph.facebook.com/v21.0/${env.META_PIXEL_ID}/events?access_token=${encodeURIComponent(env.META_CAPI_ACCESS_TOKEN)}`;
+  const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(env.META_PIXEL_ID)}/events?access_token=${encodeURIComponent(env.META_CAPI_ACCESS_TOKEN)}`;
   waitUntil(
-    fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-      .then(async (res) => {
-        if (!res.ok) console.error('Meta CAPI error', res.status, await res.text());
-      })
-      .catch((err) => console.error('Meta CAPI fetch failed', err))
+    fetchWithTimeout(
+      endpoint,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      4000,
+    ).catch(() => {}),
   );
 }
 
 function sendToGa4(env, payload, waitUntil) {
-  if (!env.GA4_MEASUREMENT_ID || !env.GA4_API_SECRET) return;
+  if (!env?.GA4_MEASUREMENT_ID || !env?.GA4_API_SECRET) return;
 
-  const attr = payload.attribution || {};
-  const clientId = payload.client_id || `${Date.now()}.${Math.floor(Math.random() * 1e9)}`;
+  const attr = payload.attribution;
+  const clientId = payload.client_id || `${Date.now()}.${crypto.randomUUID().slice(0, 8)}`;
 
   const params = {
     engagement_time_msec: 100,
-    city: payload.city || '',
-    service: payload.service || '',
-    language: payload.lang || '',
+    city: payload.city,
+    service: payload.service,
+    language: payload.lang,
   };
   if (attr.utm_source) params.source = attr.utm_source;
   if (attr.utm_medium) params.medium = attr.utm_medium;
@@ -139,57 +158,96 @@ function sendToGa4(env, payload, waitUntil) {
 
   const endpoint = `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(env.GA4_MEASUREMENT_ID)}&api_secret=${encodeURIComponent(env.GA4_API_SECRET)}`;
   waitUntil(
-    fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        client_id: String(clientId),
-        events: [{ name: payload.event_name, params }],
-      }),
-    })
-      .then((res) => {
-        if (!res.ok) console.error('GA4 MP error', res.status);
-      })
-      .catch((err) => console.error('GA4 MP fetch failed', err))
+    fetchWithTimeout(
+      endpoint,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: clientId,
+          events: [{ name: payload.event_name, params }],
+        }),
+      },
+      4000,
+    ).catch(() => {}),
   );
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-
-  let payload;
-  try {
-    const raw = await request.text();
-    if (raw.length > 10_000) return new Response(null, { status: 413 });
-    payload = deepSanitizeObject(JSON.parse(raw));
-  } catch {
-    return new Response(null, { status: 400 });
-  }
-
-  if (!payload || !ALLOWED_EVENTS.has(payload.event_name)) {
-    return new Response(null, { status: 400 });
-  }
-  if (!payload.event_id) payload.event_id = crypto.randomUUID();
-
-  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : (p) => p;
-  try {
-    await sendToMeta(env, payload, request, waitUntil);
-    sendToGa4(env, payload, waitUntil);
-  } catch (err) {
-    console.error('conversion relay error', err);
-  }
-
   const origin = request.headers.get('Origin') || '';
-  const cors = getCorsHeaders(origin, 'POST, OPTIONS');
+  const waitUntil = context.waitUntil ? context.waitUntil.bind(context) : (p) => p;
+  const traceId = generateTraceId('cnv');
 
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 202,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-      ...cors,
-    },
-  });
+  try {
+    const secCheck = validateMutationSecurity(request, { requireJson: true, maxBytes: 10240 });
+    if (!secCheck.ok) {
+      return createApiError(secCheck.error, secCheck.status, traceId, null, origin);
+    }
+
+    const rate = await checkEndpointRateLimit(env, request, {
+      scope: 'conversion_post',
+      maxRequests: 60,
+      windowSecs: 60,
+      origin,
+      traceId,
+    });
+    if (!rate.allowed) return rate.response;
+
+    const parsed = await parseSafeJsonBody(request, 10240);
+    if (parsed.error) {
+      return createApiError(parsed.error, parsed.status || 400, traceId, null, origin);
+    }
+
+    const rawPayload = parsed.data || {};
+    const cyberCheck = await executeCyberLoopSentinel(env, request, rawPayload, waitUntil);
+    if (cyberCheck.blocked) {
+      return attachSecurityHeaders(cyberCheck.response, origin, 'POST, OPTIONS');
+    }
+
+    const eventName = sanitizeString(rawPayload.event_name || '', 40);
+    if (!ALLOWED_EVENTS.has(eventName)) {
+      return createApiError('Unsupported conversion event.', 400, traceId, null, origin);
+    }
+
+    const rawLang = sanitizeString(rawPayload.lang || 'tr', 10).toLowerCase();
+    const cleanPayload = {
+      event_name: eventName,
+      event_id: sanitizeString(rawPayload.event_id || '', 64).replace(/[^a-zA-Z0-9_-]/g, '') || crypto.randomUUID(),
+      event_source_url: sanitizeSourceUrl(rawPayload.event_source_url || ''),
+      client_id: sanitizeString(String(rawPayload.client_id || ''), 80).replace(/[^a-zA-Z0-9_.-]/g, ''),
+      city: sanitizeString(rawPayload.city || '', 64),
+      service: sanitizeString(rawPayload.service || '', 64),
+      lang: ALLOWED_LANGS.has(rawLang) ? rawLang : 'tr',
+      attribution: sanitizeAttribution(rawPayload.attribution),
+      user:
+        rawPayload.user && typeof rawPayload.user === 'object'
+          ? {
+              name: sanitizeString(rawPayload.user.name || '', 100),
+              phone: sanitizeString(String(rawPayload.user.phone || ''), 32),
+            }
+          : null,
+    };
+
+    try {
+      await sendToMeta(env, cleanPayload, request, waitUntil);
+      sendToGa4(env, cleanPayload, waitUntil);
+    } catch {
+      // Non-fatal analytics relay error
+    }
+
+    const cors = getCorsHeaders(origin, 'POST, OPTIONS');
+    return new Response(JSON.stringify({ ok: true, success: true, traceId }), {
+      status: 202,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-RELAXAX-Trace-ID': traceId,
+        ...cors,
+      },
+    });
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
+  }
 }
 
 export function onRequestOptions(context) {
@@ -199,12 +257,5 @@ export function onRequestOptions(context) {
 export async function onRequest(context) {
   if (context.request.method === 'POST') return onRequestPost(context);
   if (context.request.method === 'OPTIONS') return onRequestOptions(context);
-  const origin = context.request.headers.get('Origin') || '';
-  return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), {
-    status: 405,
-    headers: {
-      'Content-Type': 'application/json',
-      ...getCorsHeaders(origin, 'POST, OPTIONS'),
-    },
-  });
+  return createApiError('Method not allowed.', 405, null, null, context.request.headers.get('Origin') || '');
 }
