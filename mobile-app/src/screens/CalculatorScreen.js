@@ -1258,19 +1258,8 @@ export default function CalculatorScreen({
           </>
         )}
 
-        {/* AUXILIARY DARK CARDS: RADAR + HYGIENE REPORT + WHATSAPP */}
-        <View style={styles.radarCard}>
-          <View style={styles.radarDot} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.radarTitle}>{dict.booking.radarTitle}</Text>
-            <Text style={styles.radarSub}>{dict.booking.radarSub}</Text>
-          </View>
-        </View>
-
+        {/* WHATSAPP SUPPORT */}
         <View style={styles.auxBtns}>
-          <TouchableOpacity style={styles.auxCertBtn} onPress={onOpenCert} activeOpacity={0.82}>
-            <Text style={styles.auxCertText}>{dict.booking.auxCertBtn}</Text>
-          </TouchableOpacity>
           <TouchableOpacity
             style={styles.auxWaBtn}
             onPress={() =>

@@ -126,30 +126,17 @@ export function DrawerModal({
               <Text style={styles.primaryInkBtnText}>{dict.nav.cta}</Text>
             </TouchableOpacity>
 
-            <View style={styles.drawerQuickGrid}>
-              <TouchableOpacity
-                style={styles.outlineBtn}
-                onPress={() => {
-                  onClose();
-                  onOpenCert();
-                }}
-                activeOpacity={0.8}
-              >
-                <ShieldCheck size={14} color={COLORS.gold} />
-                <Text style={styles.outlineBtnText}>48-PT</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.outlineBtn}
-                onPress={() => {
-                  onClose();
-                  onOpenVip();
-                }}
-                activeOpacity={0.8}
-              >
-                <Building2 size={14} color={COLORS.gold} />
-                <Text style={styles.outlineBtnText}>VIP</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={styles.outlineBtn}
+              onPress={() => {
+                onClose();
+                onOpenVip();
+              }}
+              activeOpacity={0.8}
+            >
+              <Building2 size={14} color={COLORS.gold} />
+              <Text style={styles.outlineBtnText}>{dict.contact.vipBtn}</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.waBtn}
               onPress={() => {

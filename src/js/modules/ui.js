@@ -433,15 +433,6 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
     }
   });
 
-  // Hygiene Certificate modal & Print button
-  document.getElementById('openCertModalBtn')?.addEventListener('click', () => {
-    openModal('certModal');
-  });
-
-  document.getElementById('printCertBtn')?.addEventListener('click', () => {
-    window.print();
-  });
-
   return {
     syncLangUi() {
       const current = getLang();

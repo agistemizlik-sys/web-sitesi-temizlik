@@ -15,10 +15,10 @@ export const SERVICES = {
     extraSqmRate: { TRY: 14, PLN: 1.8 },
     baseDurationMin: 180,
     tags: {
-      tr: ['HEPA-14 DAHİL', '48 NOKTA', 'SİGORTALI'],
-      en: ['HEPA-14 INCLUDED', '48-POINT', 'INSURED'],
-      pl: ['HEPA-14 W CENIE', '48 PUNKTÓW', 'UBEZPIECZENIE'],
-      de: ['HEPA-14 INKL.', '48 PUNKTE', 'VERSICHERT'],
+      tr: ['HEPA-14 DAHİL', 'UZMAN EKİP', 'SİGORTALI'],
+      en: ['HEPA-14 INCLUDED', 'PRO TEAM', 'INSURED'],
+      pl: ['HEPA-14 W CENIE', 'EKIPA PRO', 'UBEZPIECZENIE'],
+      de: ['HEPA-14 INKL.', 'PROFI-TEAM', 'VERSICHERT'],
     },
   },
   detayli: {

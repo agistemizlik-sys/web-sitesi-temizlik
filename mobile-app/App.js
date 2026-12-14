@@ -29,7 +29,6 @@ import {
 
 import AppHeader from './src/components/AppHeader';
 import {
-  CertificateModal,
   DrawerModal,
   IntroVideoModal,
   LanguageModal,
@@ -94,7 +93,6 @@ function AppShell() {
   const [introOpen, setIntroOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [langModalOpen, setLangModalOpen] = useState(false);
-  const [certModalOpen, setCertModalOpen] = useState(false);
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [legalModalState, setLegalModalState] = useState({ open: false, tab: 'terms' });
 
@@ -216,7 +214,6 @@ function AppShell() {
     introOpen ||
     drawerOpen ||
     langModalOpen ||
-    certModalOpen ||
     vipModalOpen ||
     legalModalState.open;
 
@@ -306,7 +303,6 @@ function AppShell() {
             recentOrders={recentOrders}
             pendingTrackCode={pendingTrackCode}
             onConsumeTrackCode={() => setPendingTrackCode(null)}
-            onOpenCert={() => setCertModalOpen(true)}
           />
         )}
 
@@ -323,7 +319,6 @@ function AppShell() {
               setPendingTrackCode(code);
               setActiveTab('track');
             }}
-            onOpenCert={() => setCertModalOpen(true)}
             onOpenLegal={(tab) => setLegalModalState({ open: true, tab })}
             onShowToast={showToast}
           />
@@ -439,7 +434,6 @@ function AppShell() {
         }}
         onSelectLang={handleSelectLanguage}
         onOpenVip={() => setVipModalOpen(true)}
-        onOpenCert={() => setCertModalOpen(true)}
       />
 
       <LanguageModal
@@ -447,13 +441,6 @@ function AppShell() {
         lang={lang}
         onSelect={handleSelectLanguage}
         onClose={() => setLangModalOpen(false)}
-      />
-
-      <CertificateModal
-        visible={certModalOpen}
-        lang={lang}
-        dict={dict}
-        onClose={() => setCertModalOpen(false)}
       />
 
       <VipModal

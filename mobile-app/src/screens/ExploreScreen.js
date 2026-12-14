@@ -454,39 +454,6 @@ export default function ExploreScreen({
       >
         <View style={styles.sheetTopHandle} />
         <View style={[styles.sectionsInner, isWide && { maxWidth: 1080 }]}>
-          {/* 2. MANIFESTO STRIP (with archived luxury interior visuals) */}
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionEyebrow}>{dict.manifesto.eyebrow}</Text>
-            <View style={[styles.manifestoStack, isWide && styles.threeColRow]}>
-              {dict.manifesto.items.map((item, idx) => {
-                const manifestoMedia = [
-                  MEDIA.svc_detayli,
-                  MEDIA.roomLiving,
-                  MEDIA.svc_dezenfeksiyon,
-                ];
-                return (
-                  <View key={item.num} style={[styles.manifestoCard, isWide && styles.threeColItem]}>
-                    <View style={styles.manifestoMediaWrap}>
-                      <Image
-                        source={manifestoMedia[idx] || MEDIA.svc_detayli}
-                        style={styles.manifestoImg}
-                        resizeMode="cover"
-                      />
-                      <View style={styles.manifestoNumPill}>
-                        <Text style={styles.manifestoNumText}>{item.num}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.manifestoBody}>
-                      <Text style={styles.manifestoTitle}>{item.title}</Text>
-                      <Text style={styles.mutedBody}>{item.desc}</Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-            <Text style={styles.manifestoFoot}>{dict.manifesto.foot}</Text>
-          </View>
-
       {/* 2B. 01 COUNTRY & ACTIVE CITIES (TR: Izmir, Gaziantep, Kocaeli | PL: Warsaw, Krakow | DE: Inactive) */}
       <View
         style={styles.sectionBlock}

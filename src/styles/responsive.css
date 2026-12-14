@@ -3,10 +3,10 @@
    ============================================================================ */
 
 @media (min-width: 640px) {
-  .rx-track-form { grid-template-columns: 1fr auto auto; }
-  .rx-svc-grid, .rx-cities-grid, .rx-checks-inline, .rx-grid-2, .rx-cert__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rx-track-form { grid-template-columns: 1fr auto; }
+  .rx-svc-grid, .rx-cities-grid, .rx-checks-inline, .rx-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rx-extras-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .rx-console-tabs, .rx-freq-grid, .rx-slot-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rx-freq-grid, .rx-slot-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rx-counters-grid { grid-template-columns: 1fr 1fr 1.35fr; }
   .rx-stepper--wide { grid-column: auto; }
   .rx-support-fab { padding: 0 18px; }
@@ -17,11 +17,9 @@
   .rx-hdr__cta { display: inline-flex; min-height: 40px; padding: 0 16px; font-size: 11px; }
   .rx-burger { display: none; }
 
-  .rx-manifesto__grid, .rx-country-grid, .rx-svc-grid, .rx-plans, .rx-cities-grid, .rx-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rx-country-grid, .rx-svc-grid, .rx-plans, .rx-cities-grid, .rx-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rx-extras-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rx-cities-grid.rx-cities-grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rx-ops-split { grid-template-columns: 1.05fr 0.95fr; align-items: start; }
-  .rx-room-panel { grid-template-columns: 1.1fr 0.9fr; align-items: center; }
   .rx-booking-layout { grid-template-columns: 1.38fr 0.72fr; }
   .rx-summary { position: sticky; top: calc(var(--hdr-h) + 30px); }
   .rx-contact-grid { grid-template-columns: 1fr 1fr; }

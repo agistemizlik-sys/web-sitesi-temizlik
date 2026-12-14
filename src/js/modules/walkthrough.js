@@ -16,7 +16,7 @@ export function initWalkthrough() {
   const poster = document.getElementById('walkthroughPoster');
   const pctEl = document.getElementById('heroScrollPct');
   const fillEl = document.getElementById('heroScrollFill');
-  const nextSec = document.getElementById('standart');
+  const nextSec = document.getElementById('sehirler');
   const downCueBtn = document.getElementById('heroDownCueBtn');
   const exitBtn = document.getElementById('heroExitScrollBtn');
 

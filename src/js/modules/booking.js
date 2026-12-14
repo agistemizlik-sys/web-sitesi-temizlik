@@ -379,9 +379,6 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
   });
 
   initLivingCardVideos();
-  document.getElementById('calcOpenCertBtn')?.addEventListener('click', () => {
-    document.getElementById('openCertModalBtn')?.click();
-  });
 
   // Form control listeners
   form.querySelectorAll('[data-customer-type]').forEach((btn) => {

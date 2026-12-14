@@ -73,33 +73,6 @@ function bootstrap() {
     });
   }
 
-  // Render Manifesto (with archived luxury interior visuals)
-  function renderManifesto() {
-    const grid = document.getElementById('manifestoGrid');
-    if (!grid) return;
-    const dict = getCurrentDict();
-    const manifestoVisuals = [
-      '/images/card_detayli_bg.webp',
-      '/videos/journey_hd/f_040.webp',
-      '/images/card_dezenfeksiyon_bg.webp',
-    ];
-    grid.innerHTML = dict.manifesto.items
-      .map(
-        (item, idx) => `
-        <article class="rx-manifesto__item">
-          <div class="rx-manifesto__media">
-            <img src="${manifestoVisuals[idx] || manifestoVisuals[0]}" alt="${escapeHTML(item.title)}" loading="lazy" />
-            <span class="rx-manifesto__num">${escapeHTML(item.num)}</span>
-          </div>
-          <div class="rx-manifesto__body">
-            <h3 class="rx-manifesto__title">${escapeHTML(item.title)}</h3>
-            <p class="rx-muted">${escapeHTML(item.desc)}</p>
-          </div>
-        </article>`,
-      )
-      .join('');
-  }
-
   // Render 6 Editorial Services Cards
   function renderServices() {
     const grid = document.getElementById('servicesGrid');
@@ -297,7 +270,6 @@ function bootstrap() {
     syncMeta();
     applyStaticTranslations();
     syncCountryTabsUi();
-    renderManifesto();
     renderServices();
     renderPackages();
     renderCities();
