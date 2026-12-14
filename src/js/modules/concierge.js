@@ -54,29 +54,28 @@ export function initConcierge({ getDict, getLang }) {
     if (subEl) subEl.textContent = step.sub;
 
     if (bodyEl) {
-      const toolsHtml = step.tools
-        .map(
-          (t) => `<div class="rx-tool-chip"><strong>↳ ${escapeHTML(t.fn)}</strong><span>${escapeHTML(t.arg)}</span></div>`,
-        )
-        .join('');
-
-      const badgesHtml = step.badges
-        .map(
-          (b, i) => `<div class="rx-console-badge rx-console-badge--${i === 0 ? 'sage' : 'gold'}">${escapeHTML(b)}</div>`,
-        )
-        .join('');
+      const stepVisuals = [
+        '/images/card_standart_bg.webp',
+        '/images/izmir_landmark.webp',
+        '/images/card_detayli_bg.webp',
+        '/videos/journey_hd/f_040.webp',
+      ];
+      const highlightsHtml = [
+        ...(step.tools || []).map(
+          (t) => `<div class="rx-ops-item"><span class="rx-ops-item__icon" aria-hidden="true">✦</span><span>${escapeHTML(t.arg)}</span></div>`,
+        ),
+        ...(step.badges || []).map(
+          (b) => `<div class="rx-ops-item rx-ops-item--sage"><span class="rx-ops-item__icon" aria-hidden="true">✓</span><span>${escapeHTML(b)}</span></div>`,
+        ),
+      ].join('');
 
       bodyEl.innerHTML = `
-        <div class="rx-msg rx-msg--cust">
-          <span class="rx-msg__meta">${escapeHTML(step.custTime)}</span>
-          ${escapeHTML(step.custMsg)}
+        <div class="rx-console-stage-media">
+          <img src="${stepVisuals[activeStep] || stepVisuals[0]}" alt="${escapeHTML(step.heading)}" loading="lazy" />
+          <span class="rx-console-stage-pill">${escapeHTML(step.stepLabel)}</span>
         </div>
-        ${toolsHtml}
-        <div class="rx-msg rx-msg--agent">
-          <span class="rx-msg__meta">${escapeHTML(step.agentTime)}</span>
-          ${escapeHTML(step.agentMsg)}
-        </div>
-        <div class="rx-console-badges">${badgesHtml}</div>
+        <div class="rx-ops-list">${highlightsHtml}</div>
+        <blockquote class="rx-ops-quote">“${escapeHTML(step.agentMsg)}”</blockquote>
       `;
     }
   }
@@ -152,7 +151,7 @@ export function initConcierge({ getDict, getLang }) {
         <div class="rx-track-live__top">
           <div>
             <strong class="rx-mono rx-text-gold">${escapeHTML(order.orderCode || order.code || '—')}</strong>
-            <div class="rx-muted">${escapeHTML(order.service || dict.services.items.standart.title)} · ${escapeHTML(order.city || 'İstanbul')}</div>
+            <div class="rx-muted">${escapeHTML(order.service || dict.services.items.standart.title)} · ${escapeHTML(order.city || 'İzmir')}</div>
           </div>
           <span class="rx-badge ${isDemo ? 'rx-badge--gold' : 'rx-badge--sage'}">${escapeHTML(isDemo ? dict.concierge.demoBadge : order.status || stepLabels[0])}</span>
         </div>
