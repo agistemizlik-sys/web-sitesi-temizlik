@@ -71,7 +71,7 @@ export const TRANSLATIONS = {
       foot: 'Üç standart, tek imza.',
     },
     services: {
-      num: '02',
+      num: '01',
       title: 'Görünmeyen toz',
       titleEm: 'kalmaz.',
       lead: 'Her mekânın dokusu farklıdır. Standart bakımdan inşaat sonrası derin arındırmaya kadar her operasyon kendi protokolüyle yürütülür.',
@@ -105,7 +105,7 @@ export const TRANSLATIONS = {
       },
     },
     concierge: {
-      num: '03',
+      num: '02',
       title: 'Operasyonunuz',
       titleEm: 'canlı ekranda.',
       lead: 'Rezervasyon sonrası oluşturulan RLX kodunuzla siparişinizin güncel aşamasını anlık sorgulayın.',
@@ -261,7 +261,8 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'EVİNİZ İÇİN TEMİZLİK HESAPLAYICI',
-      calcPill: '04 · HIZLI REZERVASYON',
+      calcPill: '03 · HIZLI REZERVASYON',
+      locationTitle: '✦ ÜLKE & ŞEHİR SEÇİMİ',
       soundOn: 'Ses: Açık',
       soundOff: 'Ses: Kapalı',
       stepTab1: 'Daire & Sıklık',
@@ -375,7 +376,7 @@ export const TRANSLATIONS = {
       promoApplied: 'Kupon uygulandı!',
     },
     packages: {
-      num: '05',
+      num: '04',
       title: 'Planınızı',
       titleEm: 'seçin.',
       lead: 'Düzenli bakımda hem sabit uzman ekibinizi koruyun hem de %20’ye varan abonelik avantajından yararlanın.',
@@ -439,7 +440,7 @@ export const TRANSLATIONS = {
       activeLabel: 'AKTİF',
     },
     faq: {
-      num: '06',
+      num: '05',
       title: 'Sıkça sorulan',
       titleEm: 'sorular.',
       items: [
@@ -574,7 +575,7 @@ export const TRANSLATIONS = {
       foot: 'Three standards, one signature.',
     },
     services: {
-      num: '02',
+      num: '01',
       title: 'Zero unseen dust',
       titleEm: 'left behind.',
       lead: 'Every space has its own texture. From routine upkeep to post-renovation restoration, each visit follows a tailored protocol.',
@@ -590,7 +591,7 @@ export const TRANSLATIONS = {
       },
     },
     concierge: {
-      num: '03',
+      num: '02',
       title: 'Your clean,',
       titleEm: 'live on screen.',
       lead: 'Complete transparency from booking to handover. Follow your crew arrival and room-by-room completion in real time.',
@@ -746,7 +747,8 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'HOME CLEANING PRICE CALCULATOR',
-      calcPill: '04 · QUICK BOOKING',
+      calcPill: '03 · QUICK BOOKING',
+      locationTitle: '✦ COUNTRY & CITY SELECTION',
       soundOn: 'Sound: On',
       soundOff: 'Sound: Off',
       stepTab1: 'Home & Plan',
@@ -860,7 +862,7 @@ export const TRANSLATIONS = {
       promoApplied: 'Promo code applied!',
     },
     packages: {
-      num: '05',
+      num: '04',
       title: 'Choose your',
       titleEm: 'plan.',
       lead: 'Keep your dedicated crew and save up to 20% with effortless recurring care.',
@@ -909,7 +911,7 @@ export const TRANSLATIONS = {
       activeLabel: 'ACTIVE',
     },
     faq: {
-      num: '06',
+      num: '05',
       title: 'Frequently asked',
       titleEm: 'questions.',
       items: [
@@ -1029,7 +1031,7 @@ export const TRANSLATIONS = {
       foot: 'Trzy standardy, jeden podpis.',
     },
     services: {
-      num: '02',
+      num: '01',
       title: 'Żaden pył nie',
       titleEm: 'zostaje.',
       lead: 'Każde wnętrze wymaga indywidualnej pielęgnacji — od regularnego serwisu po gruntowne sprzątanie po remoncie.',
@@ -1045,7 +1047,7 @@ export const TRANSLATIONS = {
       },
     },
     concierge: {
-      num: '03',
+      num: '02',
       title: 'Pełna kontrola',
       titleEm: 'na żywo.',
       lead: 'Od rezerwacji po odbiór kluczy — śledź zespół i postęp prac w każdym pomieszczeniu.',
@@ -1173,7 +1175,8 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'KALKULATOR SPRZĄTANIA DLA TWOJEGO DOMU',
-      calcPill: '04 · SZYBKA REZERWACJA',
+      calcPill: '03 · SZYBKA REZERWACJA',
+      locationTitle: '✦ WYBÓR KRAJU I MIASTA',
       soundOn: 'Dźwięk: Włączony',
       soundOff: 'Dźwięk: Wyłączony',
       stepTab1: 'Mieszkanie i Częstotliwość',
@@ -1287,7 +1290,7 @@ export const TRANSLATIONS = {
       promoApplied: 'Rabat został naliczony!',
     },
     packages: {
-      num: '05',
+      num: '04',
       title: 'Wybierz swój',
       titleEm: 'pakiet.',
       lead: 'Zyskaj stały zespół specjalistów i oszczędzaj do 20% przy regularnych wizytach.',
@@ -1311,7 +1314,7 @@ export const TRANSLATIONS = {
       activeLabel: 'AKTYWNE',
     },
     faq: {
-      num: '06',
+      num: '05',
       title: 'Najczęstsze',
       titleEm: 'pytania.',
       items: [
@@ -1411,7 +1414,7 @@ export const TRANSLATIONS = {
       foot: 'Drei Standards, eine Handschrift.',
     },
     services: {
-      num: '02',
+      num: '01',
       title: 'Kein Staub bleibt',
       titleEm: 'unentdeckt.',
       lead: 'Jeder Raum verdient maßgeschneiderte Pflege — vom wöchentlichen Service bis zur Bauendreinigung.',
@@ -1427,7 +1430,7 @@ export const TRANSLATIONS = {
       },
     },
     concierge: {
-      num: '03',
+      num: '02',
       title: 'Ihr Auftrag',
       titleEm: 'live im Blick.',
       lead: 'Volle Transparenz von der Buchung bis zur Abnahme.',
@@ -1526,7 +1529,8 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'REINIGUNGSRECHNER FÜR IHR ZUHAUSE',
-      calcPill: '04 · SCHNELLBUCHUNG',
+      calcPill: '03 · SCHNELLBUCHUNG',
+      locationTitle: '✦ LAND & STADT WÄHLEN',
       soundOn: 'Ton: An',
       soundOff: 'Ton: Aus',
       stepTab1: 'Wohnung & Rhythmus',
@@ -1640,7 +1644,7 @@ export const TRANSLATIONS = {
       promoApplied: 'Gutschein angewendet!',
     },
     packages: {
-      num: '05',
+      num: '04',
       title: 'Wählen Sie',
       titleEm: 'Ihr Paket.',
       lead: 'Festes Spezialistenteam und bis zu 20 % Ersparnis bei regelmäßiger Pflege.',
@@ -1664,7 +1668,7 @@ export const TRANSLATIONS = {
       activeLabel: 'AKTIV',
     },
     faq: {
-      num: '06',
+      num: '05',
       title: 'Häufige',
       titleEm: 'Fragen.',
       items: [

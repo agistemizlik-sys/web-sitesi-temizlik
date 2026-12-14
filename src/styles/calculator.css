@@ -52,6 +52,285 @@
 .rx-calc-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #94a3b8; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .rx-calc-tab.is-active { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.45); color: #fbbf24; }
 
+/* Country & City Selector Inside Reservation */
+.rx-calc-card--location {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 16, 30, 0.98) 100%);
+}
+.rx-calc-loc-hint {
+  margin: -8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+.rx-calc-country-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.rx-calc-country-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.rx-calc-country-card:hover:not(:disabled) {
+  border-color: rgba(251, 191, 36, 0.6);
+  transform: translateY(-2px);
+}
+.rx-calc-country-card.is-active {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.42), 0 10px 24px rgba(245, 158, 11, 0.15);
+}
+.rx-calc-country-card.is-inactive,
+.rx-calc-country-card:disabled {
+  background: rgba(15, 23, 42, 0.46);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.2);
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+.rx-calc-country-card__media {
+  position: relative;
+  height: 76px;
+  overflow: hidden;
+  background: #070b14;
+}
+.rx-calc-country-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s var(--ease);
+}
+.rx-calc-country-card:hover:not(:disabled) .rx-calc-country-card__media img {
+  transform: scale(1.05);
+}
+.rx-calc-country-card.is-inactive .rx-calc-country-card__media img {
+  filter: grayscale(0.9) brightness(0.65);
+}
+.rx-calc-country-card__media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 11, 20, 0.1) 0%, rgba(7, 11, 20, 0.64) 100%);
+  pointer-events: none;
+}
+.rx-calc-country-card__flag {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  z-index: 2;
+  width: 28px;
+  height: 18px;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+.rx-calc-country-card__flag img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rx-calc-country-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 11px 12px 13px;
+}
+.rx-calc-country-card__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rx-calc-country-card__code {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #fde68a;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+}
+.rx-calc-country-card.is-inactive .rx-calc-country-card__code {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+.rx-calc-country-card__status {
+  font-family: var(--f-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  white-space: nowrap;
+}
+.rx-calc-country-card__status.is-live {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+}
+.rx-calc-country-card__name {
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.08;
+  color: #ffffff;
+}
+.rx-calc-country-card.is-inactive .rx-calc-country-card__name {
+  color: #94a3b8;
+}
+.rx-calc-country-card__hint {
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+.rx-calc-country-card.is-inactive .rx-calc-country-card__hint {
+  color: #64748b;
+}
+
+.rx-calc-cities-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.rx-calc-city-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(11, 18, 34, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.rx-calc-city-card:hover {
+  border-color: rgba(251, 191, 36, 0.58);
+  transform: translateY(-2px);
+}
+.rx-calc-city-card.is-active {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.13);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45), 0 12px 26px rgba(245, 158, 11, 0.18);
+}
+.rx-calc-city-card__img {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 114px;
+  width: 100%;
+  overflow: hidden;
+  background: #070b14;
+}
+.rx-calc-city-card__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s var(--ease);
+}
+.rx-calc-city-card:hover .rx-calc-city-card__img img {
+  transform: scale(1.05);
+}
+.rx-calc-city-card__eta {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  backdrop-filter: blur(6px);
+}
+.rx-calc-city-card__check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #090e1c;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+}
+.rx-calc-city-card__body {
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.rx-calc-city-card__info {
+  min-width: 0;
+  flex: 1;
+}
+.rx-calc-city-card__name {
+  display: block;
+  font-family: var(--f-display);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.rx-calc-city-card__meta {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rx-calc-city-card__pill {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.85);
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e2e8f0;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rx-calc-city-card__pill.is-active {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  border-color: #fbbf24;
+  color: #090e1c;
+}
+
 /* Framed Living-Video Cards */
 .rx-calc-card,
 .rx-calc-summary-card {

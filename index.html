@@ -154,7 +154,6 @@
 
       <nav class="rx-nav" aria-label="Ana gezinme">
         <a href="#ev-turu" data-t="nav.tour">Ana Sayfa</a>
-        <a href="#sehirler" data-t="nav.cities">Şehirler</a>
         <a href="#hizmetler" data-t="nav.services">Hizmetler</a>
         <a href="#canli-akis" data-t="nav.concierge">Canlı Takip</a>
         <a href="#hesapla" data-t="nav.calc">Fiyat Hesapla</a>
@@ -196,7 +195,6 @@
     <div class="rx-mnav__inner">
       <nav class="rx-mnav__links" aria-label="Mobil sayfa bağlantıları">
         <a href="#ev-turu" class="rx-mnav__link" data-t="nav.tour">Ana Sayfa</a>
-        <a href="#sehirler" class="rx-mnav__link" data-t="nav.cities">Şehirler</a>
         <a href="#hizmetler" class="rx-mnav__link" data-t="nav.services">Hizmetler</a>
         <a href="#canli-akis" class="rx-mnav__link" data-t="nav.concierge">Canlı Takip</a>
         <a href="#hesapla" class="rx-mnav__link" data-t="nav.calc">Fiyat Hesapla</a>
@@ -288,28 +286,7 @@
     </section>
 
     <!-- ==================================================================== -->
-    <!-- 01 · ÜLKE & ŞEHİR SEÇİMİ (Türkiye · Polonya · Almanya [İnaktif])     -->
-    <!-- ==================================================================== -->
-    <section class="rx-sec rx-sec--alt" id="sehirler" aria-labelledby="citiesHeading">
-      <div class="rx-wrap">
-        <div class="rx-sec__head">
-          <span class="rx-sec__num" data-t="cities.num">01</span>
-          <h2 class="rx-h2" id="citiesHeading">
-            <span data-t="cities.title">Ülke ve şehir</span>
-            <em data-t="cities.titleEm">seçin.</em>
-          </h2>
-          <p class="rx-lead" data-t="cities.lead">
-            Türkiye’de İzmir, Gaziantep ve Kocaeli; Polonya’da Varşova ve Krakov’da aktifiz. Almanya operasyonumuz çok yakında.
-          </p>
-        </div>
-
-        <div class="rx-country-grid" id="countryCardsGrid" role="tablist" aria-label="Ülke seçimi"></div>
-        <div class="rx-cities-grid" id="citiesGrid"></div>
-      </div>
-    </section>
-
-    <!-- ==================================================================== -->
-    <!-- 02 · HİZMETLERİMİZ (Editorial Alabaster Cards)                       -->
+    <!-- 01 · HİZMETLERİMİZ (Editorial Alabaster Cards)                       -->
     <!-- ==================================================================== -->
     <section class="rx-sec" id="hizmetler" aria-labelledby="servicesHeading">
       <div class="rx-wrap">
@@ -329,12 +306,12 @@
     </section>
 
     <!-- ==================================================================== -->
-    <!-- 03 · CANLI SİPARİŞ TAKİBİ                                             -->
+    <!-- 02 · CANLI SİPARİŞ TAKİBİ                                             -->
     <!-- ==================================================================== -->
     <section class="rx-sec rx-sec--alt" id="canli-akis" aria-labelledby="conciergeHeading">
       <div class="rx-wrap">
         <div class="rx-sec__head">
-          <span class="rx-sec__num" data-t="concierge.num">03</span>
+          <span class="rx-sec__num" data-t="concierge.num">02</span>
           <h2 class="rx-h2" id="conciergeHeading">
             <span data-t="concierge.title">Siparişiniz</span>
             <em data-t="concierge.titleEm">canlı takipte.</em>
@@ -402,7 +379,7 @@
       <div class="rx-wrap">
         <div class="rx-calc-head">
           <div class="rx-calc-meta-row">
-            <span class="rx-calc-pill" data-t="booking.calcPill">04 · HIZLI REZERVASYON</span>
+            <span class="rx-calc-pill" data-t="booking.calcPill">03 · HIZLI REZERVASYON</span>
             <button type="button" class="rx-calc-sound-btn" id="calcSoundBtn" aria-pressed="true">
               <span id="calcSoundIcon" aria-hidden="true">🔊</span>
               <span id="calcSoundLabel">Ses: Açık</span>
@@ -450,6 +427,21 @@
                 <span aria-hidden="true">🏢</span>
                 <span data-t="booking.customerCorporate">Kurumsal / İşletme</span>
               </button>
+            </div>
+
+            <!-- LOCATION: Country & City Selector (Türkiye · Polonya · Almanya [İnaktif]) -->
+            <div class="rx-calc-card rx-calc-card--location" id="calcLocation">
+              <div class="rx-calc-card__content">
+                <div class="rx-card__head">
+                  <span class="rx-calc-card__title" data-t="booking.locationTitle">✦ ÜLKE &amp; ŞEHİR SEÇİMİ</span>
+                  <span class="rx-calc-badge-gold" id="calcLocationBadge">TR · İZMİR</span>
+                </div>
+                <p class="rx-calc-loc-hint" data-t="cities.lead">
+                  Türkiye’de İzmir, Gaziantep ve Kocaeli; Polonya’da Varşova ve Krakov’da aktifiz. Almanya operasyonumuz çok yakında.
+                </p>
+                <div class="rx-calc-country-grid" id="countryCardsGrid" role="tablist" aria-label="Ülke seçimi"></div>
+                <div class="rx-calc-cities-grid" id="citiesGrid" role="radiogroup" aria-label="Şehir seçimi"></div>
+              </div>
             </div>
 
             <!-- STEP 1: Service & Space (Framed Living Mona Lisa Video) -->
@@ -798,12 +790,12 @@
     </section>
 
     <!-- ==================================================================== -->
-    <!-- 06 · SIKÇA SORULAN SORULAR & DOĞRUDAN İLETİŞİM                       -->
+    <!-- 05 · SIKÇA SORULAN SORULAR & DOĞRUDAN İLETİŞİM                       -->
     <!-- ==================================================================== -->
     <section class="rx-sec rx-sec--alt" id="sss" aria-labelledby="faqHeading">
       <div class="rx-wrap">
         <div class="rx-sec__head">
-          <span class="rx-sec__num" data-t="faq.num">06</span>
+          <span class="rx-sec__num" data-t="faq.num">05</span>
           <h2 class="rx-h2" id="faqHeading">
             <span data-t="faq.title">Sıkça sorulan</span>
             <em data-t="faq.titleEm">sorular.</em>
@@ -890,7 +882,6 @@
       <div class="rx-ftr__lower">
         <nav class="rx-ftr__links" aria-label="Alt menü bağlantıları">
           <a href="#ev-turu" data-t="nav.tour">Ana Sayfa</a>
-          <a href="#sehirler" data-t="nav.cities">Şehirler</a>
           <a href="#hizmetler" data-t="nav.services">Hizmetler</a>
           <a href="#canli-akis" data-t="nav.concierge">Canlı Takip</a>
           <a href="#hesapla" data-t="nav.calc">Fiyat Hesapla</a>
@@ -1014,7 +1005,7 @@
   <!-- Fixed 3-Tab Luxury Bottom Navigation Bar (Keşfet · Canlı Takip · Satın Alım) -->
   <nav class="rx-bottombar" id="siteBottomBar" role="tablist" aria-label="Alt gezinme">
     <div class="rx-bottombar__inner">
-      <button type="button" class="rx-bottombar__tab is-active" role="tab" aria-selected="true" data-bottom-tab="explore" data-scroll-target="sehirler">
+      <button type="button" class="rx-bottombar__tab is-active" role="tab" aria-selected="true" data-bottom-tab="explore" data-scroll-target="hizmetler">
         <span class="rx-bottombar__icon-row" aria-hidden="true">
           <span class="rx-bottombar__icon">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">

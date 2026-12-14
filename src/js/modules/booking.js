@@ -87,7 +87,7 @@ function loadDraftState() {
   return state;
 }
 
-export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
+export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved, onCityChange }) {
   const form = document.getElementById('bookingForm');
   const layout = document.getElementById('bookingLayout');
   const successCard = document.getElementById('bookingSuccessCard');
@@ -539,6 +539,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     renderExtras();
     updateSummary();
     refreshAvailability();
+    onCityChange?.(state.city);
   });
 
   el.districtSelect?.addEventListener('change', (e) => {
@@ -819,10 +820,12 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       state.city = cityObj.id;
       state.district = cityObj.districts[0];
       state.promo = null;
+      audio.play();
       renderCitiesAndDistricts();
       renderExtras();
       updateSummary();
       refreshAvailability();
+      onCityChange?.(state.city);
       if (!silent) showToast(`${cityObj.name[getLang()] || cityObj.name.tr} ${getDict().booking.citySelectedSuffix}`);
       if (scroll) document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
     },

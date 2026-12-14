@@ -5,7 +5,7 @@ import {
   isFortressLocked,
 } from './js/security/fortress.js';
 import { SERVICES, formatMoney } from './js/data/pricing.js';
-import { COUNTRIES, CITIES, COMPANY, formatCityEta } from './js/data/cities.js';
+import { COUNTRIES, CITIES, COMPANY, getCityById, formatCityEta } from './js/data/cities.js';
 import { TRANSLATIONS, getDict } from './js/data/translations.js';
 import { initAttribution, trackConversion } from './js/tracking.js';
 import { escapeHTML, showToast, openModal, closeModal, initUiShell } from './js/modules/ui.js';
@@ -171,7 +171,7 @@ function bootstrap() {
       .join('');
   }
 
-  // Render 3-Country Selector Cards (TR Active, PL Active, DE Inactive — with archived visuals & flags)
+  // Render 3-Country Selector Cards inside Reservation (TR Active, PL Active, DE Inactive)
   function renderCountries() {
     const grid = document.getElementById('countryCardsGrid');
     if (!grid) return;
@@ -189,58 +189,76 @@ function bootstrap() {
       return `
         <button
           type="button"
-          class="rx-country-card${isSelected ? ' is-active' : ''}${country.active ? '' : ' is-inactive'}"
+          class="rx-calc-country-card${isSelected ? ' is-active' : ''}${country.active ? '' : ' is-inactive'}"
           role="tab"
           aria-selected="${isSelected}"
           ${country.active ? `data-country-tab="${country.id}"` : 'disabled aria-disabled="true"'}
         >
-          <div class="rx-country-card__media">
+          <div class="rx-calc-country-card__media">
             <img src="${media.bg}" alt="${escapeHTML(name)}" loading="lazy" />
             ${
               media.flag
-                ? `<span class="rx-country-card__flag"><img src="${media.flag}" alt="${escapeHTML(country.code)}" loading="lazy" /></span>`
+                ? `<span class="rx-calc-country-card__flag"><img src="${media.flag}" alt="${escapeHTML(country.code)}" loading="lazy" /></span>`
                 : ''
             }
           </div>
-          <div class="rx-country-card__body">
-            <div class="rx-country-card__top">
-              <span class="rx-country-card__code">${escapeHTML(country.code)}</span>
-              <span class="rx-badge ${country.active ? 'rx-badge--sage' : 'rx-badge--muted'}">
+          <div class="rx-calc-country-card__body">
+            <div class="rx-calc-country-card__top">
+              <span class="rx-calc-country-card__code">${escapeHTML(country.code)}</span>
+              <span class="rx-calc-country-card__status${country.active ? ' is-live' : ''}">
                 ${country.active ? '' : '🔒 '}${escapeHTML(status)}
               </span>
             </div>
-            <strong class="rx-country-card__name">${escapeHTML(name)}</strong>
-            <span class="rx-country-card__hint">${escapeHTML(hint)}</span>
+            <strong class="rx-calc-country-card__name">${escapeHTML(name)}</strong>
+            <span class="rx-calc-country-card__hint">${escapeHTML(hint)}</span>
           </div>
         </button>`;
     }).join('');
   }
 
-  // Render Active Cities
+  // Render Active Cities inside Reservation
   function renderCities() {
     const grid = document.getElementById('citiesGrid');
+    const selectedCityId = bookingCtrl?.getCityId?.() || (activeCountryTab === 'PL' ? 'Warszawa' : 'Izmir');
+    const selectedCityObj = getCityById(selectedCityId);
+    const locBadge = document.getElementById('calcLocationBadge');
+    if (locBadge) {
+      const locale = currentLang === 'tr' ? 'tr-TR' : undefined;
+      const cityLabel = (selectedCityObj.name[currentLang] || selectedCityObj.name.tr).toLocaleUpperCase(locale);
+      locBadge.textContent = `${selectedCityObj.country} · ${cityLabel}`;
+    }
     if (!grid) return;
     const dict = getCurrentDict();
     const list = CITIES.filter((c) => c.country === activeCountryTab);
-    grid.classList.toggle('rx-cities-grid--two', list.length === 2);
+    grid.classList.toggle('rx-calc-cities-grid--two', list.length === 2);
     grid.innerHTML = list
-      .map(
-        (city) => `
-        <article class="rx-city-card">
-          <div class="rx-city-card__img">
-            <img src="${city.image}" alt="${escapeHTML(city.name[currentLang] || city.name.tr)}" loading="lazy" />
+      .map((city) => {
+        const isSelected = city.id === selectedCityId;
+        const cityName = city.name[currentLang] || city.name.tr;
+        const cityRegion = city.region[currentLang] || city.region.tr;
+        const ctaLabel = isSelected ? `✓ ${dict.cities.activeLabel}` : dict.cities.selectCityBtn;
+        return `
+        <button
+          type="button"
+          class="rx-calc-city-card${isSelected ? ' is-active' : ''}"
+          role="radio"
+          aria-checked="${isSelected}"
+          data-pick-city="${city.id}"
+        >
+          <div class="rx-calc-city-card__img">
+            <img src="${city.image}" alt="${escapeHTML(cityName)}" loading="lazy" />
+            <span class="rx-calc-city-card__eta">${escapeHTML(formatCityEta(city, currentLang))}</span>
+            ${isSelected ? '<span class="rx-calc-city-card__check" aria-hidden="true">✓</span>' : ''}
           </div>
-          <div class="rx-city-card__body">
-            <div>
-              <h3 class="rx-city-card__name">${escapeHTML(city.name[currentLang] || city.name.tr)}</h3>
-              <span class="rx-city-card__meta">${escapeHTML(city.region[currentLang] || city.region.tr)} · ${escapeHTML(formatCityEta(city, currentLang))}</span>
+          <div class="rx-calc-city-card__body">
+            <div class="rx-calc-city-card__info">
+              <strong class="rx-calc-city-card__name">${escapeHTML(cityName)}</strong>
+              <span class="rx-calc-city-card__meta">${escapeHTML(cityRegion)}</span>
             </div>
-            <button type="button" class="rx-btn rx-btn--line rx-btn--xs" data-pick-city="${city.id}">
-              ${escapeHTML(dict.cities.selectCityBtn)}
-            </button>
+            <span class="rx-calc-city-card__pill${isSelected ? ' is-active' : ''}">${escapeHTML(ctaLabel)}</span>
           </div>
-        </article>`,
-      )
+        </button>`;
+      })
       .join('');
   }
 
@@ -327,7 +345,17 @@ function bootstrap() {
     getDict: getCurrentDict,
     getLang,
     onTrackOrder: (code) => conciergeCtrl.trackOrderCode(code),
+    onCityChange: (cityId) => {
+      const cityObj = getCityById(cityId);
+      activeCountryTab = cityObj.country === 'PL' ? 'PL' : 'TR';
+      renderCountries();
+      renderCities();
+      renderServices();
+    },
   });
+
+  // Sync initial country tab with any restored booking draft city
+  activeCountryTab = getCityById(bookingCtrl.getCityId?.()).country === 'PL' ? 'PL' : 'TR';
 
   // Wire delegated interactive picks
   document.getElementById('servicesGrid')?.addEventListener('click', (e) => {
@@ -354,7 +382,8 @@ function bootstrap() {
   document.getElementById('citiesGrid')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-city]');
     if (btn) {
-      bookingCtrl.selectCity(btn.dataset.pickCity);
+      bookingCtrl.selectCity(btn.dataset.pickCity, { scroll: false });
+      renderCities();
       renderServices(); // Refresh currency displayed on service cards
     }
   });
@@ -428,10 +457,10 @@ function bootstrap() {
       const tabId = btn.dataset.bottomTab;
       setActiveBottomTab(tabId);
       if (tabId === 'explore') {
-        const citiesSec = document.getElementById('sehirler');
-        const citiesRect = citiesSec?.getBoundingClientRect();
-        const alreadyNearCities = citiesRect && Math.abs(citiesRect.top) < 160;
-        const target = alreadyNearCities ? document.getElementById('ev-turu') : citiesSec || document.getElementById('ev-turu');
+        const servicesSec = document.getElementById('hizmetler');
+        const servicesRect = servicesSec?.getBoundingClientRect();
+        const alreadyNearServices = servicesRect && Math.abs(servicesRect.top) < 160;
+        const target = alreadyNearServices ? document.getElementById('ev-turu') : servicesSec || document.getElementById('ev-turu');
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
         const targetId = btn.dataset.scrollTarget;
