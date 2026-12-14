@@ -387,8 +387,8 @@
               <div class="rx-console__body" id="consoleBody"></div>
 
               <div class="rx-console__foot">
-                <span class="rx-mono rx-text-dim">CANLI OPERASYON AKIŞI</span>
-                <button type="button" class="rx-console__next" id="consoleNextStepBtn">Sonraki Adım →</button>
+                <span class="rx-mono rx-text-dim" data-t="concierge.liveStreamTag">CANLI OPERASYON AKIŞI</span>
+                <button type="button" class="rx-console__next" id="consoleNextStepBtn" data-t="concierge.nextStepBtn">Sonraki Adım →</button>
               </div>
             </div>
           </div>
@@ -430,8 +430,8 @@
               <!-- Clean SVG Hygiene Quality Sparkline -->
               <div class="rx-dash-chart">
                 <div class="rx-dash-chart__hdr">
-                  <span class="rx-dash-chart__lbl">Haftalık 48-Nokta Denetim Ortalaması</span>
-                  <span class="rx-mono rx-text-gold">%99,8</span>
+                  <span class="rx-dash-chart__lbl" data-t="concierge.chartLabel">Haftalık 48-Nokta Denetim Ortalaması</span>
+                  <span class="rx-mono rx-text-gold">99.8%</span>
                 </div>
                 <svg viewBox="0 0 320 82" class="rx-sparkline" role="img" aria-label="Haftalık hijyen skoru grafiği">
                   <defs>
@@ -497,7 +497,7 @@
       <div class="rx-wrap">
         <div class="rx-calc-head">
           <div class="rx-calc-meta-row">
-            <span class="rx-calc-pill">HIZLI REZERVASYON</span>
+            <span class="rx-calc-pill" data-t="booking.calcPill">HIZLI REZERVASYON</span>
             <button type="button" class="rx-calc-sound-btn" id="calcSoundBtn" aria-pressed="true">
               <span id="calcSoundIcon" aria-hidden="true">🔊</span>
               <span id="calcSoundLabel">Ses: Açık</span>
@@ -515,15 +515,15 @@
           <div class="rx-calc-stepper" id="calcStepper" role="navigation" aria-label="Rezervasyon adımları">
             <button type="button" class="rx-calc-step is-active" data-step-jump="calcStep1">
               <span class="rx-calc-step__num">1</span>
-              <span>Daire &amp; Sıklık</span>
+              <span data-t="booking.stepTab1">Daire &amp; Sıklık</span>
             </button>
             <button type="button" class="rx-calc-step" data-step-jump="calcStep2">
               <span class="rx-calc-step__num">2</span>
-              <span>Ek Hizmetler</span>
+              <span data-t="booking.stepTab2">Ek Hizmetler</span>
             </button>
             <button type="button" class="rx-calc-step" data-step-jump="calcStep3">
               <span class="rx-calc-step__num">3</span>
-              <span>Adres &amp; Tarih</span>
+              <span data-t="booking.stepTab3">Adres &amp; Tarih</span>
             </button>
           </div>
         </div>
@@ -551,8 +551,8 @@
               </div>
               <div class="rx-calc-card__content">
                 <div class="rx-card__head">
-                  <span class="rx-calc-card__title">✦ HİZMET TÜRÜNÜZÜ SEÇİN</span>
-                  <span class="rx-calc-badge-gold">UZMAN EKİP KADROSU</span>
+                  <span class="rx-calc-card__title" data-t="booking.step1Title">✦ HİZMET TÜRÜNÜZÜ SEÇİN</span>
+                  <span class="rx-calc-badge-gold" data-t="booking.expertBadge">UZMAN EKİP KADROSU</span>
                 </div>
 
                 <div class="rx-field">
@@ -702,28 +702,28 @@
                 <div class="rx-grid-2">
                   <div class="rx-field">
                     <label for="custName" class="rx-label" data-t="booking.nameLabel">Ad Soyad</label>
-                    <input type="text" id="custName" class="rx-input" required autocomplete="name" placeholder="Adınız ve Soyadınız" />
+                    <input type="text" id="custName" class="rx-input" required autocomplete="name" placeholder="Adınız ve Soyadınız" data-t-ph="booking.namePh" />
                   </div>
                   <div class="rx-field">
                     <label for="custPhone" class="rx-label" data-t="booking.phoneLabel">Telefon (WhatsApp)</label>
-                    <input type="tel" id="custPhone" class="rx-input" required autocomplete="tel" placeholder="+90 5XX XXX XX XX" />
+                    <input type="tel" id="custPhone" class="rx-input" required autocomplete="tel" placeholder="+90 5XX XXX XX XX" data-t-ph="booking.phonePh" />
                   </div>
                 </div>
 
                 <div class="rx-grid-2">
                   <div class="rx-field">
                     <label for="custEmail" class="rx-label" data-t="booking.emailLabel">E-posta (Opsiyonel)</label>
-                    <input type="email" id="custEmail" class="rx-input" autocomplete="email" placeholder="ornek@eposta.com" />
+                    <input type="email" id="custEmail" class="rx-input" autocomplete="email" placeholder="ornek@eposta.com" data-t-ph="booking.emailPh" />
                   </div>
                   <div class="rx-field">
                     <label for="custAddress" class="rx-label" data-t="booking.addressLabel">Açık Adres</label>
-                    <input type="text" id="custAddress" class="rx-input" required autocomplete="street-address" placeholder="Mahalle, sokak, bina ve daire no" />
+                    <input type="text" id="custAddress" class="rx-input" required autocomplete="street-address" placeholder="Mahalle, sokak, bina ve daire no" data-t-ph="booking.addressPh" />
                   </div>
                 </div>
 
                 <div class="rx-field">
                   <label for="custNotes" class="rx-label" data-t="booking.notesLabel">Özel Notlar (Site girişi, anahtar teslimi vb.)</label>
-                  <textarea id="custNotes" class="rx-textarea" rows="3" placeholder="Ekibimizin bilmesi gereken özel detaylar..."></textarea>
+                  <textarea id="custNotes" class="rx-textarea" rows="3" placeholder="Ekibimizin bilmesi gereken özel detaylar..." data-t-ph="booking.notesPh"></textarea>
                 </div>
 
                 <div class="rx-pay-note">
@@ -758,7 +758,7 @@
                 <!-- Inline Golden Promo Row inside Sticky Summary (exact signature look!) -->
                 <div class="rx-calc-promo">
                   <label for="promoInput" class="rx-sr">İndirim / Referans Kodu</label>
-                  <input type="text" id="promoInput" class="rx-calc-promo__input" placeholder="İNDİRİM / REFERANS KODU" autocomplete="off" />
+                  <input type="text" id="promoInput" class="rx-calc-promo__input" placeholder="İNDİRİM / REFERANS KODU" data-t-ph="booking.promoInputPh" autocomplete="off" />
                   <button type="button" class="rx-calc-promo__btn" id="applyPromoBtn" data-t="booking.promoBtn">Uygula</button>
                 </div>
                 <p class="rx-field-hint" id="promoFeedback" aria-live="polite"></p>
@@ -802,7 +802,7 @@
                   <input type="checkbox" id="chkConsent" form="bookingForm" required />
                   <span>
                     <span data-t="booking.consentLabel">KVKK Aydınlatma Metni ve Hizmet Koşullarını okudum, kabul ediyorum.</span>
-                    <button type="button" class="rx-inline-link" data-open-legal="kvkk">KVKK</button>
+                    <button type="button" class="rx-inline-link" data-open-legal="kvkk" data-t="booking.legalShort">KVKK</button>
                   </span>
                 </label>
 
@@ -810,7 +810,7 @@
                   RANDEVUYU ONAYLA (ÖN ÖDEMESİZ) →
                 </button>
 
-                <div class="rx-calc-trust-note">
+                <div class="rx-calc-trust-note" data-t="booking.trustNote">
                   🛡️ Ön Ödemesiz · Memnuniyet Garantisi · 24 Saat Ücretsiz İptal
                 </div>
               </div>
@@ -820,18 +820,18 @@
             <div class="rx-calc-radar">
               <span class="rx-dot rx-dot--sage" aria-hidden="true"></span>
               <div>
-                <strong>Bölgenizde 4 Uzman Ekip Görevde</strong>
-                <span>Ortalama varış süresi: ~18 dakika</span>
+                <strong data-t="booking.radarTitle">Bölgenizde 4 Uzman Ekip Görevde</strong>
+                <span data-t="booking.radarSub">Ortalama varış süresi: ~18 dakika</span>
               </div>
             </div>
 
             <button type="button" class="rx-calc-aux-btn" id="calcOpenCertBtn">
-              <span>📋 48 Nokta Dijital Hijyen Raporunu İncele</span>
+              <span data-t="booking.auxCertBtn">📋 48 Nokta Dijital Hijyen Raporunu İncele</span>
               <span aria-hidden="true">→</span>
             </button>
 
             <a href="https://wa.me/905466479004?text=Merhaba%2C%20fiyat%20hesaplay%C4%B1c%C4%B1%20hakk%C4%B1nda%20destek%20almak%20istiyorum." target="_blank" rel="noopener noreferrer" class="rx-calc-wa-btn">
-              <span>💬 WhatsApp Canlı Destek</span>
+              <span data-t="booking.waSupportBtn">💬 WhatsApp Canlı Destek</span>
             </a>
           </aside>
         </div>
@@ -843,6 +843,7 @@
           <p class="rx-lead" data-t="booking.successDesc">
             Ekibimiz seçtiğiniz saat aralığı için planlamayı başlattı. Aşağıdaki kod ile siparişinizi dilediğiniz an takip edebilirsiniz.
           </p>
+          <p class="rx-zone-alert" id="successZoneNotice" hidden></p>
 
           <div class="rx-success-code">
             <div>
@@ -965,7 +966,7 @@
                 <span class="rx-mono rx-text-dim" data-t="contact.hoursLabel">ÇALIŞMA SAATLERİ</span>
                 <span class="rx-contact-row__val">08:00 – 22:00 (TR &amp; PL)</span>
               </div>
-              <span class="rx-status-pill"><span class="rx-dot rx-dot--sage" aria-hidden="true"></span>AKTİF</span>
+              <span class="rx-status-pill"><span class="rx-dot rx-dot--sage" aria-hidden="true"></span><span data-t="contact.activeStatus">AKTİF</span></span>
             </div>
           </div>
         </div>
@@ -1160,22 +1161,22 @@
   <!-- Floating Golden Voice Assistant Pill & HUD -->
   <div class="rx-voice-hud" id="voiceHud" role="dialog" aria-label="Sesli Asistan" hidden>
     <div class="rx-voice-hud__hdr">
-      <strong>🎙️ RELAXAX Asistan</strong>
+      <strong data-t="contact.voiceTitle">🎙️ RELAXAX Asistan</strong>
       <button type="button" class="rx-voice-hud__close" id="voiceCloseBtn" aria-label="Kapat">✕</button>
     </div>
     <p class="rx-voice-hud__reply" id="voiceReplyBox">Merhaba! Fiyatlar, şehirler veya indirim kodları hakkında soru sorabilirsiniz.</p>
     <div class="rx-voice-hud__chips" id="voiceQuickChips">
-      <button type="button" data-vtopic="prices">Fiyatlar</button>
-      <button type="button" data-vtopic="promo">İndirim Kodu</button>
-      <button type="button" data-vtopic="cities">Şehirler</button>
-      <button type="button" data-vtopic="payment">Ödeme</button>
+      <button type="button" data-vtopic="prices" data-t="contact.voiceChipPrices">Fiyatlar</button>
+      <button type="button" data-vtopic="promo" data-t="contact.voiceChipPromo">İndirim Kodu</button>
+      <button type="button" data-vtopic="cities" data-t="contact.voiceChipCities">Şehirler</button>
+      <button type="button" data-vtopic="payment" data-t="contact.voiceChipPayment">Ödeme</button>
     </div>
-    <button type="button" class="rx-voice-hud__mic" id="voiceMicBtn">🎙️ Konuşarak Sor</button>
+    <button type="button" class="rx-voice-hud__mic" id="voiceMicBtn" data-t="contact.voiceMicBtn">🎙️ Konuşarak Sor</button>
   </div>
 
-  <button type="button" class="rx-voice-fab" id="voiceFabBtn" aria-expanded="false" aria-controls="voiceHud">
+  <button type="button" class="rx-voice-fab" id="voiceFabBtn" aria-expanded="false" aria-controls="voiceHud" aria-label="RELAXAX Voice Assistant">
     <span aria-hidden="true">🎙️</span>
-    <span>Sesli Asistan</span>
+    <span class="rx-voice-fab__label" data-t="contact.voiceFab">Sesli Asistan</span>
   </button>
 
   <!-- Toast Container -->

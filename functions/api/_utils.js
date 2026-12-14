@@ -2,6 +2,9 @@ const ALLOWED_EXACT_HOSTS = new Set([
   'relaxax.com',
   'www.relaxax.com',
   'panel.relaxax.com',
+  'acleanserwis.com',
+  'www.acleanserwis.com',
+  'web-temizlik-sitesi.pages.dev',
   'localhost',
   '127.0.0.1',
 ]);

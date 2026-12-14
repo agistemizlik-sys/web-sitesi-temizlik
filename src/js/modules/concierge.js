@@ -138,7 +138,7 @@ export function initConcierge({ getDict, getLang }) {
     if (!trackResult) return;
     const dict = getDict();
     const stageIdx = normalizeOrderStage(order.status);
-    const stepLabels = ['Alındı', 'Yolda', 'Uygulama', 'Teslim'];
+    const stepLabels = dict.concierge.trackStages || ['Alındı', 'Yolda', 'Uygulama', 'Teslim'];
 
     const stepsHtml = stepLabels
       .map((lbl, idx) => {
@@ -152,13 +152,13 @@ export function initConcierge({ getDict, getLang }) {
         <div class="rx-track-live__top">
           <div>
             <strong class="rx-mono rx-text-gold">${escapeHTML(order.orderCode || order.code || '—')}</strong>
-            <div class="rx-muted">${escapeHTML(order.service || 'Standart Ev Temizliği')} · ${escapeHTML(order.city || 'İstanbul')}</div>
+            <div class="rx-muted">${escapeHTML(order.service || dict.services.items.standart.title)} · ${escapeHTML(order.city || 'İstanbul')}</div>
           </div>
-          <span class="rx-badge ${isDemo ? 'rx-badge--gold' : 'rx-badge--sage'}">${escapeHTML(isDemo ? 'DEMO ÖNİZLEME' : order.status || 'Planlandı')}</span>
+          <span class="rx-badge ${isDemo ? 'rx-badge--gold' : 'rx-badge--sage'}">${escapeHTML(isDemo ? dict.concierge.demoBadge : order.status || stepLabels[0])}</span>
         </div>
         <div class="rx-track-steps">${stepsHtml}</div>
         <div class="rx-muted" style="font-size:12.5px">
-          ${escapeHTML(order.date || '')} ${escapeHTML(order.time || '')}${order.staff ? ` · Ekip: ${escapeHTML(order.staff)}` : ''}
+          ${escapeHTML(order.date || '')} ${escapeHTML(order.time || '')}${order.staff ? ` · ${escapeHTML(dict.concierge.teamPrefix)}: ${escapeHTML(order.staff)}` : ''}
         </div>
         ${isDemo ? `<div class="rx-mono rx-text-dim" style="font-size:10px">${escapeHTML(dict.concierge.trackDemoNotice)}</div>` : ''}
       </div>
@@ -236,15 +236,16 @@ export function initConcierge({ getDict, getLang }) {
   });
 
   trackDemoBtn?.addEventListener('click', () => {
+    const dict = getDict();
     if (trackInput) trackInput.value = 'RLX-DEMO-2026';
     renderTrackedOrder(
       {
         orderCode: 'RLX-DEMO-2026',
-        service: 'Detaylı Derin Temizlik (3+1)',
-        city: 'İstanbul · Kadıköy',
-        date: 'Bugün',
+        service: dict.concierge.demoService,
+        city: dict.concierge.demoCity,
+        date: dict.concierge.demoDate,
         time: '10:30',
-        status: 'Yolda · Tahmini 14 dk',
+        status: dict.concierge.demoStatus,
         staff: 'Zeliha K. & Emine D.',
       },
       true,

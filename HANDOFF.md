@@ -1,200 +1,46 @@
-# RELAXAX — Devir Teslim Notu (Hand-off)
+# RELAXAX — Mimari ve Devir Teslim Özeti (v2.0 Clean Architecture)
 
-Son güncelleme: 2026-08-14 · Son commit: `main` (prod-live)
-
-Bu doküman, projede çalışacak herkes (insan veya AI aracı) için mevcut durumu,
-dokunulmaması gerekenleri ve tamamlanan geliştirmeleri özetler.
-
----
-
-## 1. Mevcut Durum (Tam Doğrulanmış ve Canlıda)
-
-**Marka & Kimlik:**
-- Resmi marka adı: **RELAXAX**
-- Müşteri Hizmetleri: **+90 (546) 647 90 04** | E-posta: **info@relaxax.com**
-- Canlı Üretim Adresi: **https://relaxax.com**
-- Cloudflare Pages Dağıtımı: Otomatik Git CI/CD & CLI deploy aktif.
-
-**VDS Temizlik Paneli Backend Bağlantısı (Doğrulandı & Canlı):**
-- Panel API Ucu: `http://64.177.116.243/api/leads` ve `https://panel.relaxax.com/api/leads`
-- Güvenlik Başlığı: `x-api-key: hc_live_7x9f2m4a1v8`
-- Durum: Sunucu bağlantısı ve sipariş kayıtları HTTP 201 Created ile doğrulanmıştır.
-- Dual-Tier Relay: Cloudflare Edge Relay (`/api/leads`) ve istemci fallback sistemi otomatik VDS IP adresine geçiş yaparak sipariş kaybını %0 seviyesinde tutar.
-
-**Performans & Loop Engineering (60fps/120fps):**
-- Kaydırma esnasında layout thrashing yapan `updateSectionBounds` scroll dinleyicisi kaldırıldı.
-- Fare takip mekanizmaları (`trackPortalMouse`, `setupCinemaAmbientLight`) `window` yerine yerel kapsayıcılara bağlandı.
-- İlk boyama (FCP) ve LCP hızı için 720KB PNG köpük görseli 66KB `.webp` ile değiştirildi; şehir kartları WebP formatına taşındı.
-
-**Sosyal Medya & Favicon Ekosistemi:**
-- `public/images/og-image.png` (1200×630) kapak görseli RELAXAX logosu, lüks neon teması ve 8 şehir bilgisiyle baştan tasarlandı.
-- `favicon.svg`, `favicon-96.png`, `apple-touch-icon.png` ve `logo-512.png` amblemi yenilendi.
-
-**Form UX & Erişilebilirlik (a11y):**
-- İlkel `alert(...)` diyalogları yerine buzlu cam efektli (`backdrop-filter: blur`) ve neon kırmızı ışıltılı **`showFormToast`** bildirim sistemi entegre edildi.
-- `Escape` (ESC) tuşuyla tüm açık modallar ve mobil menü sıralı şekilde kapanır.
+**Canlı Alan Adları:** `https://relaxax.com` · `https://acleanserwis.com` · `https://web-temizlik-sitesi.pages.dev`
+**Cloudflare Pages Projesi:** `web-temizlik-sitesi` (Hesap: `1dbc17e3db14bcbc4ae044dbb704e8a2`)
+**GitHub Deposu:** `https://github.com/agistemizlik-sys/web-sitesi-temizlik` (`main`)
 
 ---
 
-## 2. Kurallar / Korkuluklar
+## 1. Temiz Modüler Yapı
 
-- **AI-görünümü yasak:** neon glow, monospace teknik etiket, `//` ayraçlı sahte
-  telemetri, koordinat süsleri, HUD köşe braketi, shimmer/borderSpin eklemeyin.
-- Yeni UI daima açık tema tokenlarıyla: `--clr-bg/-surface/-ink/-muted/-line`,
-  `--shadow-card`, Fraunces başlık.
-- Şehir koordinatları gerçek coğrafi konumlardır; etiket çakışması çözümü
-  koordinat oynatmak değil, etiket offset'i veya zoom ayarıdır.
-- `renderCinemaLoop`'un "settled → suspend" optimizasyonu korunmalı; hedef
-  değiştiren her yeni tween'e `onUpdate: triggerCinemaLoop` eklenmeli.
-- Metinler insan dilinde ve Title Case/normal yazımda (TR'de büyük İ sorunu
-  için `toLocaleUpperCase('tr-TR')`).
+Spagetti CSS/JS, kullanılmayan 890+ legacy dosya (235 MB) ve 4 ölü bağımlılık (`three`, `gsap`, `leaflet`, `lenis`) tamamen temizlendi. Uygulama yalnızca **Vite** ve saf modern ES modülleriyle çalışır:
 
-## 2.1 Sinema Video Ölçüleri ve Kaplama Kuralları (kanonik referans)
+### Frontend (`src/`)
+- [index.html](file:///c:/Users/balik/OneDrive/Masa%C3%BCst%C3%BC/web%20temizlik%20sitesi/index.html) — Semantik, erişilebilir tek sayfa düzeni (açık alabaster tema + `#hesapla` koyu canlı-video hesaplayıcı).
+- `src/style.css` — 8 modüler stil dosyasının (`src/styles/tokens.css`, `base.css`, `header.css`, `hero.css`, `sections.css`, `calculator.css`, `modals.css`, `responsive.css`) temiz cascade manifesti.
+- `src/main.js` — Uygulama giriş noktası, 4 dil (`TR / EN / PL / DE`) senkronizasyonu ve delegasyon.
+- `src/js/data/pricing.js` — **Tek kaynak fiyatlandırma motoru** (hem frontend hem backend `/api/quote`, `/api/promo`, `/api/services`, `/api/catalog` doğrudan bu dosyayı kullanır).
+- `src/js/data/cities.js` — 9 Türkiye şehri + Varşova (Kocaeli kuzey koridoru ilçeleri dahil), iletişim bilgileri, ev turu ve 48 nokta oda verileri.
+- `src/js/data/translations.js` — Tam kapsamlı 4 dilli (`tr`, `en`, `pl`, `de`) sözlük.
+- `src/js/modules/`:
+  - `walkthrough.js` — Tıklamayla ilerleyen villa turu (scroll-jacking yok).
+  - `concierge.js` — 4 adımlı Concierge konsolu, `/api/orders?code=...` canlı sipariş takibi, 48 nokta oda protokolü, öncesi/sonrası karşılaştırıcı.
+  - `booking.js` + `booking-helpers.js` — Koyu canlı-video hesaplayıcı, ses düğmesi, lazy video observer, `.ics` takvim çıktısı, kupon/müsaitlik API ve Kocaeli bölge bildirimleri.
+  - `auth.js` — XSS-güvenli, düz metin şifresiz müşteri hesabı modülü.
+  - `ui.js` — Modallar, yasal metinler, mobil çekmece, kaydırma çizgisi ve toast bildirimleri.
+  - `voice.js` — 4 dilli Sesli Asistan HUD.
+- `src/js/tracking.js` — First-party UTM / `gclid` / `fbclid` dönüşüm aktarımı (`/api/conversion`).
 
-Bu bölüm sahne arkasındaki tüm videoların doğal ölçülerini ve boyutlandırma
-sözleşmesini tanımlar. **Yeni bir stil/refactor bu kurallara uymalıdır.**
+### Backend (`functions/`)
+- `functions/_middleware.js` — SEO meta/JSON-LD, kanonik `www → apex` yönlendirme, honeypot, anti-scanner ve kurumsal güvenlik başlıkları.
+- `functions/api/` — `leads.js` (Kocaeli körfez `classifyZoneStatus` + korumalı `GET /api/leads`), `orders.js`, `availability.js`, `promo.js`, `quote.js`, `services.js`, `catalog.js`, `auth.js`, `contact.js`, `conversion.js`, `otp.js`, `payment.js`, `reviews.js`, `newsletter.js`, `staff.js`, `health.js`, `status.js`.
 
-**Sahne (stage):**
-- `.cinema-stage`: `position: fixed; inset: 0` → her zaman tam görüntü alanı
-  (100vw × 100vh, Safari için `--safari-vh` / `100dvh` fallback), zemin `#000`.
-- `#cinema-section`: `100vh/100dvh`, `overflow: hidden`, `touch-action: none`
-  (sayfa kaydırması yok; navigasyon adım tabanlı).
+---
 
-**Sahne videoları (12 adet, `#video-scene-1..12`):**
-
-| Video | Dosya | Doğal çözünürlük | Oran | Süre |
-|---|---|---|---|---|
-| 1 Mona Lisa | monalisa.mp4 | 560×704 | 0.795 (dikey) | 5.2s |
-| 2 Samuray | samurai.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 3 Teyze | grandmother.mp4 | 560×704 | 0.795 (dikey) | 5.2s |
-| 4 Astronot | astronaut.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 5 Kovboy | cowboy.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 6 Gandalf | gandalf.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 7 Şövalye | knight.mp4 | 624×624 | 1.000 (kare) | 5.2s |
-| 8 Keşiş | monk.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 9 Romalı | roman.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 10 Sumo | sumo.mp4 | 560×704 | 0.795 (dikey) | 5.2s |
-| 11 Düşes | victorian.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-| 12 Viking | viking.mp4 | 832×464 | 1.793 (yatay) | 5.2s |
-
-**Kaplama mimarisi — "Tam Ekran Kaplama + Kalibre Edilmiş Odak Kaydırma (Cover + Focal Panning)" (Nihai Hali):**
-
-Ekran her zaman %100 dolu, siyah barlar veya bulanıklık kirliliği yok. Tüm videolar hem masaüstünde hem de mobilde **`object-fit: cover !important` (Tam Ekran Kaplama)** modunda çalışmaktadır.
-
-Karakterlerin dikey mobil kadrajda kırpılmaması, sahnenin tamamının organik şekilde gösterilmesi ve premium bir tam ekran hissi sunulması için her videonun yatay kaydırma değerleri dinamik sinematik salınımlarla (slow-panning) canlandırılmıştır:
-
-1. **Samuray (Scene 2):** `%15` ile `%50` yatay koordinatları arasında yavaş salınım (`panSamurai` 14s).
-2. **Astronot (Scene 4):** `%35` ile `%65` yatay koordinatları arasında yavaş salınım (`panAstronaut` 15s).
-3. **Kovboy (Scene 5):** `%25` ile `%68` yatay koordinatları arasında yavaş salınım (`panCowboy` 13s).
-4. **Büyücü / Gandalf (Scene 6):** `%40` ile `%75` yatay koordinatları arasında yavaş salınım (`panGandalf` 16s).
-5. **Keşiş (Scene 8):** `%30` ile `%70` yatay koordinatları arasında yavaş salınım (`panMonk` 14s).
-6. **Şövalye (Scene 9):** `%35` ile `%72` yatay koordinatları arasında yavaş salınım (`panRoman` 15s).
-7. **Düşes (Scene 11):** `%25` ile `%60` yatay koordinatları arasında yavaş salınım (`panVictorian` 14s).
-8. **Viking (Scene 12):** `%35` ile `%75` yatay koordinatları arasında yavaş salınım (`panViking` 13s).
-
-**Masaüstünde Dikey Videolar (Mona Lisa, Sumo, Teyze):**
-- Masaüstü yatay ekranları tam kapladıkları için dikeyde panning limitleri (`yStart`, `yEnd`) daraltılarak (Mona Lisa: `18% - 72%`, Sumo: `12% - 82%`, Teyze: `15% - 85%`) dikey akış esnasında karakterlerin yüzlerinin kesilmesi tamamen önlenmiştir.
-
-**Üst Kayan Gezinme Kapsülü (Floating Pill Navbar):**
-- Ekranın en üstünde sabit floating capsule (`#cFloatingNavbar`).
-- Marka: `• RELAXAX WORDPRESS PRO THEME` (parlayan neon mavi nokta ve badge).
-- Sinema Sahne Seçici: `[🎬 1. Mona Lisa ▼]` interaktif cam dropdown menüsü ile 12 sahne arasında anında atlama ve scroll ile senkron iki yönlü güncelleme.
-- Hızlı Butonlar: `[🗺️ Şehir Haritası]`, `[↔️ Öncesi / Sonrası]`, `[🧮 Fiyat Hesapla]`, `[💬 WhatsApp Sipariş]`.
-
-**Yeni video eklerken:** Herhangi bir çözünürlük kabul; `scenes` dizisine `yStart/yEnd/irisX/irisY` tanımlayın. Tercihen ≥1080p kaynak kullanın. Kadraj kaymaları `style.css` altındaki `@media (orientation: portrait)` kurallarıyla dengelenecektir.
-
-**Beyaz-boşluk korumaları ("ekran altı beyaz kaldı" düzeltmesi):**
-- `body` zemini varsayılan **siyahtır**; yalnız `portal-intro-mode` /
-  `flag-selection-mode` sınıflarında `--clr-bg` (açık) olur. Mobilde adres
-  çubuğu gizlenirken/görünürken, overscroll'da veya klavye açılınca fixed
-  sahnenin etrafında oluşan boşluklar bu sayede siyah kalır — sinemada asla
-  beyaz parlamaz. Portal ekranları kendi tam-ekran zeminlerini boyadığı için
-  açık tema etkilenmez. **Bu kuralı `background: var(--clr-bg)`'ye geri
-  çevirmeyin.**
-- `theme-color` meta dinamiktir (`setThemeColor`, main.js): sinema ekranda
-  iken `#000000` (goToStep, portal sınıfları yokken), portala dönüşte
-  `#f7f6f2` (openPortalGateway). Mobil tarayıcının üst/alt çubukları böylece
-  içerikle uyumlu renkte kalır.
-- Viewport meta `viewport-fit=cover` içerir: iOS'ta sayfa home-indicator
-  bölgesinin altına uzanır; sinema alt kenarında beyaz sistem şeridi kalmaz.
-
-## 3. Sıradaki İşler (öncelik sırasıyla)
-
-1. **Sahne adım göstergesi:** 12 sahnede kullanıcı nerede olduğunu görmüyor.
-   Sağ kenara ince nokta-göstergesi (aktif nokta vurgulu, tıklanınca o adıma
-   `goToStep`) + ilk sahnede tek seferlik "Kaydırarak ilerleyin" mikro ipucu.
-2. **Kopya temizliği:** `modalCalcApply` hâlâ "TEKLİF ALMAK İÇİN BİLGİLERİ
-   DOLDUR ➔" (ok + tüm-büyük). "Teklif Al" gibi sade bir metne çevir;
-   PL karşılığı da aynı şekilde.
-3. **Video posterleri:** sahne videolarına ilk-kare poster (siyah yanıp sönme
-   yerine); `public/videos`'tan kare çıkarıp `poster=""` ekle.
-   3-b. **Kaynak kalitesi:** sahne videoları 832×464 / 560×704 — büyük
-   ekranlarda yumuşak. Fırsat olursa ≥1080p yeniden üretin (kaplama kuralları
-   bölüm 2.1'de; çözünürlük değişse de CSS değişmez).
-4. **Gerçek cihaz testi (iOS Safari):** autoplay, 100dvh, decoder unlock,
-   swipe hassasiyeti. Masaüstü Chrome'da akış doğrulandı; iOS doğrulanmadı.
-5. **Polonya akışı uçtan uca:** Polonya kartı → Warszawa ilçe haritası →
-   PL çeviriler → sahneler → rezervasyon. (Kod var, uçtan uca test edilmedi.)
-6. **Ölü kod temizliği:** eski scroll-scrub kalıntıları (ScrollTrigger
-   importu, `#cinema-section` yükseklik yorumları, gizli `cc-gateway-card`
-   önizleme panelleri, kullanılmayan keyframe'ler) güvenle ayıklanabilir.
-7. **Erişilebilirlik:** sahne değişiminde `aria-live` duyurusu, görünür focus
-   halkaları, `prefers-reduced-motion`'da otomatik video kaydırmasını azaltma.
-8. **Rezervasyon ucu:** formun gerçek gönderim hedefi (WhatsApp mesajı /
-   e-posta) prod'da doğrulanmalı; telefon numarası hâlâ +90 532 000 00 00
-   placeholder.
-
-## 4. Çalıştırma
+## 2. Geliştirme ve Derleme
 
 ```bash
-npm install
-npm run dev     # Vite; varsayılan 5173
-npm run build   # prod build — 76b1af3 itibarıyla temiz geçiyor
+npm run dev      # Yerel geliştirme sunucusu (Vite)
+npm run build    # Temiz üretim derlemesi (dist/ otomatik sıfırlanır)
 ```
 
-Şehir seçimi `localStorage.tworose_city`'ye yazılır; portalı yeniden görmek
-için silin. Ses tercihi `tworose_audio_muted`.
-
----
-
-## 5. SEO Katmanı (2026-07-13, commit ee5fa03 + 862976b)
-
-Tamamen **salt-ekleme** olarak kuruldu; görünür deneyime ve motor koduna
-dokunulmadı (`index.html` toplam +134/−0 satır; `style.css`/`main.js`
-değişmedi). Kaldırmayın, sadeleştirmeyin.
-
-**Neler var:**
-- `<head>`: robots (`max-image-preview:large`), author, OG tam seti
-  (site_name, locale tr_TR + pl_PL alternate, image 1200×630 + boyut/tip/alt),
-  Twitter kartı + görsel, dns-prefetch (gtm, facebook, unpkg, cartocdn a/b/c),
-  LCP preload (`soap_foam_bubbles.png`, `fetchpriority=high`).
-- **5 JSON-LD bloğu** (hepsi `@id` ile bağlı graf): ProfessionalService,
-  Organization (+6 hizmetlik OfferCatalog, Instagram sameAs, contactPoint),
-  WebSite, WebPage (primaryImageOfPage), Organization logo takviyesi
-  (`logo-512.png` — Google raster ≥112px kuralı).
-- **Canonical-sync script'i** (head içi inline): `?lang=pl|tr` URL'lerinde
-  canonical'ı kendine çevirir — hreflang hedefleri self-canonical olmalı.
-  `main.js` canonical'a dokunmaz; bu script kaldırılırsa PL indekslemesi bozulur.
-- **Varlıklar:** `og-image.png` (1200×630, marka logo path'lerinden, sitede
-  render edilmez), `favicon-96.png` + `apple-touch-icon.png` (favicon.svg'den
-  birebir raster; apple olanı opak `#f7f6f2` zemin — iOS şeffaflığı siyaha
-  bindirir), `logo-512.png`, `site.webmanifest` (`display: browser` —
-  davranış değiştirmez), `404.html` (noindex; CF Pages'te SPA fallback yerine
-  gerçek 404 döner — meşru URL'ler yalnızca `/` + query olduğundan güvenli).
-- **sitemap.xml:** 3 URL + hreflang + image uzantısı (og + 7 landmark).
-- Görünmez `sr-only` SEO makaleleri (TR + PL, Warszawa ilçeleri dahil) zaten
-  vardı; şemadaki hizmet adları bu makalelerle birebir tutarlıdır — birini
-  değiştirirseniz diğerini de güncelleyin.
-
-**Senkron kuralları:**
-- İçerik (hizmet/SSS/iletişim) değişirse: sr-only makaleler + JSON-LD +
-  (merge edilirse) Cloudflare middleware bot snapshot'ı birlikte güncellenir.
-- `translations.js` PL `description` gerçek hizmet alanını yazar
-  (Warszawa + aglomeracja); servis verilmeyen şehir eklemeyin.
-
-**Lansman kontrol listesi (kod dışı):**
-1. Google Search Console'da alan doğrula, `sitemap.xml` gönder.
-2. `G-XXXXXXXXXX` / `AW-XXXXXXXXXX` / `PIXEL_ID_BURAYA` placeholder'larını
-   gerçek ID'lerle değiştir (şu an tracking veri toplamıyor).
-3. Middleware branch'i merge edilirken: bot snapshot'ına 5 şema bloğunu taşı,
-   `?lang` varyantlarında canonical'ın self-referencing olduğunu doğrula.
+Cloudflare Pages'e yayınlamak için:
+```bash
+npx wrangler pages deploy dist --project-name=web-temizlik-sitesi --branch=main
+```
+(Doğrudan yükleme ZIP gerekiyorsa `npx wrangler pages functions build functions --outfile dist/_worker.js --output-routes-path dist/_routes.json --minify` sonrası `dist/` paketlenir.)

@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   build: {
-    emptyOutDir: false,
+    emptyOutDir: true,
     target: 'es2020',
     cssMinify: true,
   },

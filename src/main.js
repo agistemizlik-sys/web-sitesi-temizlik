@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { SERVICES, formatMoney } from './js/data/pricing.js';
-import { CITIES, COMPANY } from './js/data/cities.js';
+import { CITIES, COMPANY, formatCityEta } from './js/data/cities.js';
 import { TRANSLATIONS, getDict } from './js/data/translations.js';
 import { initAttribution, trackConversion } from './js/tracking.js';
 import { escapeHTML, showToast, openModal, closeModal, initUiShell } from './js/modules/ui.js';
@@ -58,13 +58,19 @@ function bootstrap() {
     }
   }
 
-  // Render static data-t elements
+  // Render static data-t and placeholder data-t-ph elements
   function applyStaticTranslations() {
     const dict = getCurrentDict();
     document.querySelectorAll('[data-t]').forEach((el) => {
       const val = resolvePath(dict, el.dataset.t);
       if (typeof val === 'string') {
         el.textContent = val;
+      }
+    });
+    document.querySelectorAll('[data-t-ph]').forEach((el) => {
+      const val = resolvePath(dict, el.dataset.tPh);
+      if (typeof val === 'string') {
+        el.placeholder = val;
       }
     });
   }
@@ -167,7 +173,7 @@ function bootstrap() {
           <div class="rx-city-card__body">
             <div>
               <h3 class="rx-city-card__name">${escapeHTML(city.name[currentLang] || city.name.tr)}</h3>
-              <span class="rx-city-card__meta">${escapeHTML(city.region[currentLang] || city.region.tr)} · ${escapeHTML(city.eta)}</span>
+              <span class="rx-city-card__meta">${escapeHTML(city.region[currentLang] || city.region.tr)} · ${escapeHTML(formatCityEta(city, currentLang))}</span>
             </div>
             <button type="button" class="rx-btn rx-btn--line rx-btn--xs" data-pick-city="${city.id}">
               ${escapeHTML(dict.cities.selectCityBtn)}
@@ -200,6 +206,15 @@ function bootstrap() {
   let conciergeCtrl;
   let bookingCtrl = {};
   let authCtrl;
+  let voiceCtrl;
+
+  function syncCountryTabsUi() {
+    document.querySelectorAll('[data-country-tab]').forEach((b) => {
+      const active = b.dataset.countryTab === activeCountryTab;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+  }
 
   function applyLanguage(nextLang) {
     if (!TRANSLATIONS[nextLang]) return;
@@ -211,6 +226,7 @@ function bootstrap() {
     }
     syncMeta();
     applyStaticTranslations();
+    syncCountryTabsUi();
     renderManifesto();
     renderServices();
     renderPackages();
@@ -221,15 +237,21 @@ function bootstrap() {
     conciergeCtrl?.renderAll();
     bookingCtrl?.renderAll?.();
     authCtrl?.renderProfile();
+    voiceCtrl?.syncCopy?.();
   }
 
   uiCtrl = initUiShell({
     getLang,
     getDict: getCurrentDict,
     onLanguageChange: (lang) => {
-      if (lang === 'pl') activeCountryTab = 'PL';
+      if (lang === 'pl') {
+        activeCountryTab = 'PL';
+        bookingCtrl?.selectCity?.('Warszawa', { scroll: false, silent: true });
+      } else if (lang === 'tr' && bookingCtrl?.getCityId?.() === 'Warszawa') {
+        activeCountryTab = 'TR';
+        bookingCtrl?.selectCity?.('Istanbul', { scroll: false, silent: true });
+      }
       applyLanguage(lang);
-      if (lang === 'pl') bookingCtrl?.selectCity?.('Warszawa');
     },
   });
 
@@ -258,7 +280,7 @@ function bootstrap() {
     },
   });
 
-  initVoiceAssistant({
+  voiceCtrl = initVoiceAssistant({
     getLang,
     onApplyPromo: (code) => bookingCtrl.applyPromoCode?.(code),
   });

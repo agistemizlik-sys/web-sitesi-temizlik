@@ -2,6 +2,7 @@ import {
   executeCyberLoopSentinel,
   getTrustedClientIp,
   maskErrorMessage,
+  timingSafeEqual,
 } from './_security.js';
 import {
   createApiResponse,
@@ -16,6 +17,76 @@ import {
   validateSafeNumber,
   isPolandLocation,
 } from './_utils.js';
+
+const KOCAELI_ACROSS_GULF_KEYWORDS = [
+  'golcuk', 'degirmendere', 'halidere', 'ulasli', 'ihsaniye', 'hisareyn',
+  'kavakli', 'yazlik', 'donanma', 'karamursel', 'eregli', 'kaytazdere',
+  'basiskele', 'yuvacik', 'bahcecik', 'yenikoy', 'kullar', 'seymen',
+  'karsiyaka', 'altinova', 'yalova', 'ciftlikkoy', 'cinarcik', 'armutlu',
+  'pasadag', 'serindere', 'kazandere',
+];
+
+const KOCAELI_OUTER_KEYWORDS = [
+  'gebze', 'darica', 'cayirova', 'dilovasi', 'kartepe', 'masukiye',
+  'kosekoy', 'suadiye', 'arslanbey', 'uzuntarla', 'kandira', 'kefken', 'kerpe',
+];
+
+const KOCAELI_NORTH_KEYWORDS = [
+  'hereke', 'yarimca', 'korfez', 'derince', 'kurucesme', 'izmit',
+  'yahya kaptan', 'yahyakaptan', 'yenisehir', 'alikahya', 'yuvam akarca',
+  'bekirdere', 'plajyolu', 'sirintepe', '60 evler', 'yenikent', 'cenedag',
+  'tutunciftlik', 'mimar sinan', 'atalar', 'sirinyali', 'agah ates',
+];
+
+function normalizeGeoText(val) {
+  return String(val || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[ğĞ]/g, 'g')
+    .replace(/[üÜ]/g, 'u')
+    .replace(/[şŞ]/g, 's')
+    .replace(/[ıİ]/g, 'i')
+    .replace(/[öÖ]/g, 'o')
+    .replace(/[çÇ]/g, 'c')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function classifyZoneStatus({ city = '', district = '', address = '', lat = null, lng = null } = {}) {
+  const combined = ` ${normalizeGeoText(`${city} ${district} ${address}`)} `;
+
+  if (KOCAELI_ACROSS_GULF_KEYWORDS.some((kw) => combined.includes(` ${kw} `))) {
+    return 'blocked_across_gulf';
+  }
+
+  const numLat = lat === null || lat === undefined || lat === '' ? NaN : Number(lat);
+  const numLng = lng === null || lng === undefined || lng === '' ? NaN : Number(lng);
+  if (Number.isFinite(numLat) && Number.isFinite(numLng)) {
+    if (numLat >= 40.50 && numLat <= 40.742 && numLng >= 28.75 && numLng <= 30.03) {
+      return 'blocked_across_gulf';
+    }
+  }
+
+  if (KOCAELI_OUTER_KEYWORDS.some((kw) => combined.includes(` ${kw} `))) {
+    return 'warning_outer_corridor';
+  }
+
+  if (KOCAELI_NORTH_KEYWORDS.some((kw) => combined.includes(` ${kw} `))) {
+    return 'approved_kocaeli_north';
+  }
+
+  if (isPolandLocation(city) || isPolandLocation(district)) {
+    return 'approved_warsaw';
+  }
+
+  if (normalizeGeoText(city) === 'kocaeli') {
+    return 'needs_district_verification';
+  }
+
+  return 'approved_standard';
+}
 
 const PANEL_ENDPOINTS = [
   'http://64.177.116.243/api/webhook/lead',
@@ -114,6 +185,17 @@ export async function onRequestPost(context) {
       0,
     );
 
+    const addressText = sanitizeString(leadData.address || leadData.customerAddress || '', 300);
+    const lat = leadData.lat ?? leadData.latitude ?? null;
+    const lng = leadData.lng ?? leadData.longitude ?? null;
+    const zoneStatus = classifyZoneStatus({
+      city,
+      district,
+      address: addressText,
+      lat,
+      lng,
+    });
+
     const normalizedPayload = {
       id: resCode,
       orderCode: resCode,
@@ -127,8 +209,11 @@ export async function onRequestPost(context) {
       email: sanitizeEmail(leadData.email || leadData.customerEmail || ''),
       city,
       district,
-      customerAddress: sanitizeString(leadData.address || leadData.customerAddress || '', 300),
-      address: sanitizeString(leadData.address || leadData.customerAddress || '', 300),
+      zoneStatus,
+      customerAddress: addressText,
+      address: addressText,
+      lat: lat !== null && Number.isFinite(Number(lat)) ? Number(lat) : null,
+      lng: lng !== null && Number.isFinite(Number(lng)) ? Number(lng) : null,
       serviceType: sanitizeString(leadData.serviceType || leadData.service || 'standart', 80),
       service: sanitizeString(leadData.service || leadData.serviceType || 'Standart Ev Temizliği', 120),
       rooms: validateSafeNumber(leadData.rooms, 1, 20, 2),
@@ -213,6 +298,7 @@ export async function onRequestPost(context) {
         success: true,
         orderCode: resCode,
         status: synced ? 'synced' : 'queued',
+        zoneStatus,
         timestamp: normalizedPayload.createdAt,
       },
       201,
@@ -224,12 +310,93 @@ export async function onRequestPost(context) {
   }
 }
 
+async function sha256HexWeb(value) {
+  const bytes = new TextEncoder().encode(String(value || ''));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const origin = request?.headers?.get('Origin') || '';
+  const traceId = generateTraceId('leads-get');
+
+  try {
+    const expectedKey = String(env?.PANEL_API_KEY || env?.LEADS_SYNC_KEY || '').trim();
+    const presentedKey = String(request?.headers?.get('x-api-key') || '').trim();
+
+    if (!expectedKey || !presentedKey) {
+      return createApiError('Unauthorized', 401, traceId, null, origin);
+    }
+
+    const [expectedHash, presentedHash] = await Promise.all([
+      sha256HexWeb(expectedKey),
+      sha256HexWeb(presentedKey),
+    ]);
+    if (!timingSafeEqual(expectedHash, presentedHash)) {
+      return createApiError('Unauthorized', 401, traceId, null, origin);
+    }
+
+    const parsedUrl = new URL(request.url || 'https://relaxax.com/api/leads');
+    const limit = validateSafeNumber(parsedUrl.searchParams.get('limit') || 100, 1, 200, 100);
+    const leads = [];
+
+    if (env?.LEADS_KV && typeof env.LEADS_KV.list === 'function') {
+      let cursor;
+      let listComplete = false;
+      while (!listComplete && leads.length < limit) {
+        const page = await env.LEADS_KV.list({ prefix: 'lead:', limit: Math.min(100, limit - leads.length), ...(cursor ? { cursor } : {}) });
+        const keys = Array.isArray(page?.keys) ? page.keys : [];
+        for (const entry of keys) {
+          if (!entry?.name || typeof env.LEADS_KV.get !== 'function') continue;
+          const raw = await env.LEADS_KV.get(entry.name);
+          if (!raw) continue;
+          try {
+            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (parsed && typeof parsed === 'object') {
+              leads.push(parsed);
+            }
+          } catch {
+            // Skip malformed KV entries safely
+          }
+          if (leads.length >= limit) break;
+        }
+        listComplete = page?.list_complete !== false || !page?.cursor;
+        cursor = page?.cursor;
+      }
+    }
+
+    leads.sort((a, b) => {
+      const ta = Date.parse(a?.createdAt || '') || 0;
+      const tb = Date.parse(b?.createdAt || '') || 0;
+      return tb - ta;
+    });
+
+    return createApiResponse(
+      {
+        ok: true,
+        success: true,
+        count: leads.length,
+        leads,
+      },
+      200,
+      origin,
+      traceId,
+    );
+  } catch (err) {
+    return createApiError(maskErrorMessage(err), 500, traceId, null, origin);
+  }
+}
+
 export async function onRequestOptions(context) {
-  return handleOptionsCors(context.request, 'POST, OPTIONS');
+  return handleOptionsCors(context.request, 'GET, POST, OPTIONS');
 }
 
 export async function onRequest(context) {
+  if (context.request.method === 'GET') return onRequestGet(context);
   if (context.request.method === 'POST') return onRequestPost(context);
   if (context.request.method === 'OPTIONS') return onRequestOptions(context);
-  return createApiError('Method not allowed. Use POST.', 405, null, null, context.request.headers.get('Origin') || '');
+  return createApiError('Method not allowed. Use GET or POST.', 405, null, null, context.request.headers.get('Origin') || '');
 }

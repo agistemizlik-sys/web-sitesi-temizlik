@@ -118,10 +118,37 @@ export function initVoiceAssistant({ getLang, onApplyPromo }) {
     handleTopic(btn.dataset.vtopic);
   });
 
+  const MIC_COPY = {
+    tr: {
+      unsupported: 'Tarayıcınız mikrofonla ses tanımayı desteklemiyor; aşağıdaki hızlı sorulardan birine dokunabilirsiniz.',
+      listening: 'Dinliyorum... Sorunuzu söyleyebilirsiniz.',
+      denied: 'Mikrofon erişimi verilmedi; aşağıdaki hızlı başlıklardan bilgi alabilirsiniz.',
+    },
+    en: {
+      unsupported: 'Your browser does not support voice recognition; tap any quick topic below.',
+      listening: 'Listening... Please speak your question.',
+      denied: 'Microphone permission was denied; tap any quick topic below.',
+    },
+    pl: {
+      unsupported: 'Twoja przeglądarka nie obsługuje rozpoznawania mowy; wybierz temat poniżej.',
+      listening: 'Słucham... Zadaj pytanie.',
+      denied: 'Brak dostępu do mikrofonu; wybierz jeden z szybkich tematów poniżej.',
+    },
+    de: {
+      unsupported: 'Ihr Browser unterstützt keine Spracherkennung; wählen Sie ein Thema unten.',
+      listening: 'Ich höre zu... Stellen Sie Ihre Frage.',
+      denied: 'Mikrofonzugriff verweigert; nutzen Sie die Schnellthemen unten.',
+    },
+  };
+
+  function getMicCopy() {
+    return MIC_COPY[getLang()] || MIC_COPY.tr;
+  }
+
   micBtn?.addEventListener('click', () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      showReply('Tarayıcınız mikrofonla ses tanımayı desteklemiyor; aşağıdaki hızlı sorulardan birine dokunabilirsiniz.');
+      showReply(getMicCopy().unsupported);
       return;
     }
 
@@ -138,7 +165,7 @@ export function initVoiceAssistant({ getLang, onApplyPromo }) {
     recognition.onstart = () => {
       listening = true;
       micBtn.classList.add('is-listening');
-      showReply('Dinliyorum... Sorunuzu söyleyebilirsiniz.');
+      showReply(getMicCopy().listening);
     };
     recognition.onresult = (ev) => {
       const said = ev.results?.[0]?.[0]?.transcript || '';
@@ -151,7 +178,7 @@ export function initVoiceAssistant({ getLang, onApplyPromo }) {
       }
     };
     recognition.onerror = () => {
-      showReply('Mikrofon erişimi verilmedi; aşağıdaki hızlı başlıklardan bilgi alabilirsiniz.');
+      showReply(getMicCopy().denied);
     };
     recognition.onend = () => {
       listening = false;
@@ -164,4 +191,12 @@ export function initVoiceAssistant({ getLang, onApplyPromo }) {
       listening = false;
     }
   });
+
+  return {
+    syncCopy() {
+      if (replyEl && !replyEl.dataset.touched) {
+        showReply(getCopy().welcome);
+      }
+    },
+  };
 }

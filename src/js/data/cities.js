@@ -40,7 +40,7 @@ export const CITIES = [
     name: { tr: 'Ankara', en: 'Ankara', pl: 'Ankara', de: 'Ankara' },
     region: { tr: 'İç Anadolu', en: 'Central Anatolia', pl: 'Anatolia Środkowa', de: 'Zentralanatolien' },
     eta: '22 dk',
-    image: '/images/card_kurumsal_bg.webp',
+    image: '/images/ankara_landmark.webp',
     districts: ['Çankaya', 'Yenimahalle', 'Gölbaşı', 'Etimesgut', 'Keçiören', 'Mamak', 'Sincan', 'Pursaklar'],
   },
   {
@@ -81,7 +81,7 @@ export const CITIES = [
     region: { tr: 'Marmara', en: 'Marmara', pl: 'Marmara', de: 'Marmara' },
     eta: '25 dk',
     image: '/images/kocaeli_landmark.webp',
-    districts: ['İzmit', 'Gebze', 'Başiskele', 'Kartepe', 'Darıca', 'Gölcük', 'Körfez'],
+    districts: ['İzmit', 'Kuruçeşme', 'Derince', 'Yarımca (Körfez)', 'Hereke'],
   },
   {
     id: 'Sakarya',
@@ -131,6 +131,13 @@ export const CITIES = [
 
 export function getCityById(id) {
   return CITIES.find((c) => c.id.toLowerCase() === String(id || '').toLowerCase()) || CITIES[0];
+}
+
+export function formatCityEta(city, lang = 'tr') {
+  const mins = parseInt(String(city?.eta || '20'), 10) || 20;
+  if (lang === 'tr') return `${mins} dk`;
+  if (lang === 'de') return `${mins} Min.`;
+  return `${mins} min`;
 }
 
 export const WALKTHROUGH_STOPS = [

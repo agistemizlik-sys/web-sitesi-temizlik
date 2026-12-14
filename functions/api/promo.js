@@ -8,23 +8,14 @@ import {
   sanitizeString,
   validateSafeNumber,
 } from './_utils.js';
-
-// Synced 1:1 with src/js/data/pricing.js
-const PROMO_DB = {
-  RELAX10: { type: 'percent', value: 10, minAmount: { TRY: 0, PLN: 0 }, maxDiscount: { TRY: 750, PLN: 120 } },
-  RELAX20: { type: 'percent', value: 20, minAmount: { TRY: 2000, PLN: 250 }, maxDiscount: { TRY: 1200, PLN: 180 } },
-  BAHAR15: { type: 'percent', value: 15, minAmount: { TRY: 0, PLN: 0 }, maxDiscount: { TRY: 900, PLN: 140 } },
-  HOSGELDIN: { type: 'fixed', value: { TRY: 250, PLN: 35 }, minAmount: { TRY: 1500, PLN: 180 } },
-  WARSZAWA15: { type: 'percent', value: 15, minAmount: { TRY: 0, PLN: 0 }, maxDiscount: { TRY: 900, PLN: 140 } },
-  VIP50: { type: 'fixed', value: { TRY: 350, PLN: 50 }, minAmount: { TRY: 2200, PLN: 260 } },
-};
+import { PROMO_CODES } from '../../src/js/data/pricing.js';
 
 function evaluatePromo(rawCode, rawCurrency, rawSubtotal) {
   const code = sanitizeString(rawCode || '', 40).toUpperCase();
   const cur = String(rawCurrency || 'TRY').toUpperCase() === 'PLN' ? 'PLN' : 'TRY';
   const subtotal = validateSafeNumber(rawSubtotal, 0, 500000, 0);
 
-  const promo = PROMO_DB[code];
+  const promo = PROMO_CODES[code];
   if (!promo) {
     return { valid: false, reason: 'Kupon kodu bulunamadı.' };
   }

@@ -1,6 +1,5 @@
 // ============================================================================
-// RELAXAX — Canlı Fiyat Hesaplama, Rezervasyon, Müsaitlik & Kupon Motoru
-// Tek kaynak fiyatlandırma, sıfır gizli ücret, sıfır VDS IP/API anahtarı sızıntısı.
+// RELAXAX — Canlı Fiyat Hesaplama & Rezervasyon Kontrolcüsü
 // ============================================================================
 
 import {
@@ -8,7 +7,6 @@ import {
   FREQUENCIES,
   EXTRAS,
   ROOM_PRESETS,
-  PROMO_CODES,
   calculateQuote,
   formatMoney,
   normalizeServiceKey,
@@ -16,65 +14,23 @@ import {
 import { CITIES, getCityById, buildWhatsAppUrl } from '../data/cities.js';
 import { escapeHTML, showToast, copyToClipboard } from './ui.js';
 import { trackConversion } from '../tracking.js';
+import {
+  DEFAULT_SLOTS,
+  formatDateISO,
+  getDefaultDateISO,
+  generateOrderCode,
+  downloadOrderIcs,
+  createTickAudio,
+  initLivingCardVideos,
+  fetchAvailabilitySlots,
+  evaluatePromoCode,
+  dispatchReservation,
+} from './booking-helpers.js';
 
 const DRAFT_KEY = 'relaxax_booking_draft_v2';
 const ORDERS_KEY = 'relaxax_orders';
-const DEFAULT_SLOTS = ['09:00', '10:30', '13:00', '15:30', '17:00'];
 
-function formatDateISO(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getDefaultDateISO() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return formatDateISO(d);
-}
-
-function generateOrderCode() {
-  const year = new Date().getFullYear();
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `RLX-${year}-${rand}`;
-}
-
-function buildIcsContent({ code, serviceTitle, city, district, address, dateStr, timeStr, durationHours }) {
-  const [y, m, d] = (dateStr || getDefaultDateISO()).split('-').map(Number);
-  const [hh, mm] = (timeStr || '10:30').split(':').map(Number);
-  const start = new Date(y, (m || 1) - 1, d || 1, hh || 10, mm || 30, 0);
-  const end = new Date(start.getTime() + Math.max(2, Number(durationHours) || 3) * 3600 * 1000);
-
-  const fmt = (dt) =>
-    `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}T${String(
-      dt.getHours(),
-    ).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}00`;
-
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//RELAXAX//Booking//TR',
-    'BEGIN:VEVENT',
-    `UID:${code}@relaxax.com`,
-    `DTSTAMP:${fmt(new Date())}`,
-    `DTSTART:${fmt(start)}`,
-    `DTEND:${fmt(end)}`,
-    `SUMMARY:RELAXAX — ${serviceTitle} (${code})`,
-    `LOCATION:${[address, district, city].filter(Boolean).join(', ')}`,
-    `DESCRIPTION:Siparis Kodu: ${code} | RELAXAX +90 546 647 90 04`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-  return lines.join('\r\n');
-}
-
-export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
-  const form = document.getElementById('bookingForm');
-  const layout = document.getElementById('bookingLayout');
-  const successCard = document.getElementById('bookingSuccessCard');
-  if (!form) return { renderAll() {}, selectService() {}, selectFrequency() {}, selectCity() {}, prefillUser() {} };
-
+function loadDraftState() {
   const state = {
     customerType: 'personal',
     service: 'standart',
@@ -96,7 +52,6 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     lastOrder: null,
   };
 
-  // Restore saved draft safely
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (raw) {
@@ -114,36 +69,60 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
   } catch {
     // Ignore malformed draft
   }
+  return state;
+}
 
-  // Element references
-  const serviceChipsWrap = document.getElementById('bookingServiceChips');
-  const presetChipsWrap = document.getElementById('roomPresetChips');
-  const roomsValEl = document.getElementById('roomsValue');
-  const bathsValEl = document.getElementById('bathsValue');
-  const sqmRange = document.getElementById('sqmRange');
-  const sqmValEl = document.getElementById('sqmValue');
-  const chkVilla = document.getElementById('chkVilla');
-  const freqGrid = document.getElementById('frequencyGrid');
-  const extrasGrid = document.getElementById('extrasGrid');
-  const scentChips = document.getElementById('scentChips');
-  const chkPet = document.getElementById('chkPetCare');
-  const chkBaby = document.getElementById('chkBabyCare');
-  const citySelect = document.getElementById('bookingCity');
-  const districtSelect = document.getElementById('bookingDistrict');
-  const dateInput = document.getElementById('bookingDate');
-  const slotGrid = document.getElementById('timeSlotGrid');
-  const corpFields = document.getElementById('corporateFields');
-  const promoInput = document.getElementById('promoInput');
-  const promoBtn = document.getElementById('applyPromoBtn');
-  const promoFeedback = document.getElementById('promoFeedback');
-  const submitBtn = document.getElementById('submitBookingBtn');
-
-  function getActiveCurrency() {
-    const cityObj = getCityById(state.city);
-    return cityObj.currency === 'PLN' ? 'PLN' : 'TRY';
+export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
+  const form = document.getElementById('bookingForm');
+  const layout = document.getElementById('bookingLayout');
+  const successCard = document.getElementById('bookingSuccessCard');
+  if (!form) {
+    return {
+      renderAll() {},
+      getActiveCurrency: () => 'TRY',
+      getCityId: () => 'Istanbul',
+      selectService() {},
+      selectFrequency() {},
+      selectCity() {},
+      applyPromoCode() {},
+      prefillUser() {},
+    };
   }
 
-  function saveDraft() {
+  const state = loadDraftState();
+  const audio = createTickAudio();
+
+  const el = {
+    serviceChips: document.getElementById('bookingServiceChips'),
+    presetChips: document.getElementById('roomPresetChips'),
+    roomsVal: document.getElementById('roomsValue'),
+    bathsVal: document.getElementById('bathsValue'),
+    sqmRange: document.getElementById('sqmRange'),
+    sqmVal: document.getElementById('sqmValue'),
+    chkVilla: document.getElementById('chkVilla'),
+    freqGrid: document.getElementById('frequencyGrid'),
+    extrasGrid: document.getElementById('extrasGrid'),
+    scentChips: document.getElementById('scentChips'),
+    chkPet: document.getElementById('chkPetCare'),
+    chkBaby: document.getElementById('chkBabyCare'),
+    citySelect: document.getElementById('bookingCity'),
+    districtSelect: document.getElementById('bookingDistrict'),
+    dateInput: document.getElementById('bookingDate'),
+    slotGrid: document.getElementById('timeSlotGrid'),
+    corpFields: document.getElementById('corporateFields'),
+    promoInput: document.getElementById('promoInput'),
+    promoBtn: document.getElementById('applyPromoBtn'),
+    promoFeedback: document.getElementById('promoFeedback'),
+    submitBtn: document.getElementById('submitBookingBtn'),
+    soundBtn: document.getElementById('calcSoundBtn'),
+    soundIcon: document.getElementById('calcSoundIcon'),
+    soundLabel: document.getElementById('calcSoundLabel'),
+    stepper: document.getElementById('calcStepper'),
+  };
+
+  const getActiveCurrency = () => (getCityById(state.city).currency === 'PLN' ? 'PLN' : 'TRY');
+
+  const saveDraft = () => {
     try {
       localStorage.setItem(
         DRAFT_KEY,
@@ -160,12 +139,12 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
         }),
       );
     } catch {
-      // Safe ignore in private browsing
+      // Private browsing safe ignore
     }
-  }
+  };
 
-  function getCurrentQuote() {
-    return calculateQuote({
+  const getCurrentQuote = () =>
+    calculateQuote({
       service: state.service,
       rooms: state.rooms,
       baths: state.baths,
@@ -176,6 +155,13 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       currency: getActiveCurrency(),
       promo: state.promo,
     });
+
+  function syncSoundLabel() {
+    const dict = getDict();
+    const on = audio.isEnabled();
+    el.soundBtn?.setAttribute('aria-pressed', String(on));
+    if (el.soundIcon) el.soundIcon.textContent = on ? '🔊' : '🔇';
+    if (el.soundLabel) el.soundLabel.textContent = on ? dict.booking.soundOn : dict.booking.soundOff;
   }
 
   function renderCitiesAndDistricts() {
@@ -183,131 +169,88 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     const cityObj = getCityById(state.city);
     state.city = cityObj.id;
 
-    if (citySelect) {
-      citySelect.innerHTML = CITIES.map(
+    if (el.citySelect) {
+      el.citySelect.innerHTML = CITIES.map(
         (c) => `<option value="${c.id}"${c.id === state.city ? ' selected' : ''}>${escapeHTML(c.name[lang] || c.name.tr)}</option>`,
       ).join('');
     }
-
-    if (districtSelect) {
-      if (!cityObj.districts.includes(state.district)) {
-        state.district = cityObj.districts[0];
-      }
-      districtSelect.innerHTML = cityObj.districts
+    if (el.districtSelect) {
+      if (!cityObj.districts.includes(state.district)) state.district = cityObj.districts[0];
+      el.districtSelect.innerHTML = cityObj.districts
         .map((d) => `<option value="${escapeHTML(d)}"${d === state.district ? ' selected' : ''}>${escapeHTML(d)}</option>`)
         .join('');
     }
   }
 
   function renderServiceChips() {
-    if (!serviceChipsWrap) return;
+    if (!el.serviceChips) return;
     const dict = getDict();
-    serviceChipsWrap.innerHTML = Object.values(SERVICES)
+    el.serviceChips.innerHTML = Object.values(SERVICES)
       .map((svc) => {
-        const title = dict.services.items[svc.id]?.title || svc.id;
         const active = state.service === svc.id;
-        return `
-          <button type="button" class="rx-chip rx-chip--sm${active ? ' is-active' : ''}" role="radio" aria-checked="${active}" data-booking-service="${svc.id}">
-            ${escapeHTML(title)}
-          </button>`;
+        return `<button type="button" class="rx-chip rx-chip--sm${active ? ' is-active' : ''}" role="radio" aria-checked="${active}" data-booking-service="${svc.id}">${escapeHTML(dict.services.items[svc.id]?.title || svc.id)}</button>`;
       })
       .join('');
   }
 
   function renderPresets() {
-    if (!presetChipsWrap) return;
-    presetChipsWrap.innerHTML = ROOM_PRESETS.map((p) => {
-      const active =
-        state.rooms === p.rooms && state.baths === p.baths && state.villa === p.villa;
-      return `
-        <button type="button" class="rx-chip rx-chip--sm${active ? ' is-active' : ''}" data-preset="${p.id}">
-          ${escapeHTML(p.id.toUpperCase())} · ${p.sqm} m²
-        </button>`;
+    if (!el.presetChips) return;
+    el.presetChips.innerHTML = ROOM_PRESETS.map((p) => {
+      const active = state.rooms === p.rooms && state.baths === p.baths && state.villa === p.villa;
+      return `<button type="button" class="rx-chip rx-chip--sm${active ? ' is-active' : ''}" data-preset="${p.id}">${escapeHTML(p.id.toUpperCase())} · ${p.sqm} m²</button>`;
     }).join('');
   }
 
   function renderFrequencies() {
-    if (!freqGrid) return;
+    if (!el.freqGrid) return;
     const dict = getDict();
-    freqGrid.innerHTML = Object.values(FREQUENCIES)
+    el.freqGrid.innerHTML = Object.values(FREQUENCIES)
       .map((f) => {
         const copy = dict.booking.freqs[f.id];
         const active = state.frequency === f.id;
-        return `
-          <button type="button" class="rx-freq-card${active ? ' is-active' : ''}" role="radio" aria-checked="${active}" data-freq="${f.id}">
-            <strong>${escapeHTML(copy.title)}</strong>
-            <span>${escapeHTML(copy.badge)}</span>
-          </button>`;
+        return `<button type="button" class="rx-freq-card${active ? ' is-active' : ''}" role="radio" aria-checked="${active}" data-freq="${f.id}"><strong>${escapeHTML(copy.title)}</strong><span>${escapeHTML(copy.badge)}</span></button>`;
       })
       .join('');
   }
 
   function renderExtras() {
-    if (!extrasGrid) return;
+    if (!el.extrasGrid) return;
     const dict = getDict();
     const cur = getActiveCurrency();
-    extrasGrid.innerHTML = EXTRAS.map((ex) => {
+    el.extrasGrid.innerHTML = EXTRAS.map((ex) => {
       const active = state.extras.has(ex.id);
-      const name = dict.booking.extras[ex.id] || ex.id;
-      return `
-        <button type="button" class="rx-extra-item${active ? ' is-active' : ''}" aria-pressed="${active}" data-extra-id="${ex.id}">
-          <span class="rx-extra-item__name">${escapeHTML(name)}</span>
-          <span class="rx-extra-item__price rx-tabular">+${formatMoney(ex.price[cur], cur)}</span>
-        </button>`;
+      return `<button type="button" class="rx-extra-item${active ? ' is-active' : ''}" aria-pressed="${active}" data-extra-id="${ex.id}"><span class="rx-extra-item__name">${escapeHTML(dict.booking.extras[ex.id] || ex.id)}</span><span class="rx-extra-item__price rx-tabular">+${formatMoney(ex.price[cur], cur)}</span></button>`;
     }).join('');
   }
 
   function renderScents() {
-    if (!scentChips) return;
-    const dict = getDict();
-    scentChips.innerHTML = dict.booking.scents
-      .map((sc) => {
-        const active = state.scent === sc.id;
-        return `
-          <button type="button" class="rx-chip rx-chip--sm${active ? ' is-active' : ''}" data-scent="${sc.id}">
-            ${escapeHTML(sc.label)}
-          </button>`;
-      })
+    if (!el.scentChips) return;
+    el.scentChips.innerHTML = getDict().booking.scents
+      .map((sc) => `<button type="button" class="rx-chip rx-chip--sm${state.scent === sc.id ? ' is-active' : ''}" data-scent="${sc.id}">${escapeHTML(sc.label)}</button>`)
       .join('');
   }
 
   function renderSlots() {
-    if (!slotGrid) return;
+    if (!el.slotGrid) return;
     const dict = getDict();
-    slotGrid.innerHTML = state.slots
+    el.slotGrid.innerHTML = state.slots
       .map((slot) => {
         const active = state.time === slot.time && slot.available;
-        return `
-          <button type="button" class="rx-slot-btn${active ? ' is-active' : ''}" role="radio" aria-checked="${active}" data-slot-time="${slot.time}" ${slot.available ? '' : 'disabled'}>
-            <strong>${escapeHTML(slot.time)}</strong>
-            <span>${slot.available ? `${slot.capacityLeft || 2} ${escapeHTML(dict.booking.slotsAvailable)}` : 'Dolu'}</span>
-          </button>`;
+        const lbl = slot.available ? `${slot.capacityLeft || 2} ${escapeHTML(dict.booking.slotsAvailable)}` : escapeHTML(dict.booking.slotFull);
+        return `<button type="button" class="rx-slot-btn${active ? ' is-active' : ''}" role="radio" aria-checked="${active}" data-slot-time="${slot.time}" ${slot.available ? '' : 'disabled'}><strong>${escapeHTML(slot.time)}</strong><span>${lbl}</span></button>`;
       })
       .join('');
   }
 
   async function refreshAvailability() {
-    try {
-      const url = `/api/availability?city=${encodeURIComponent(state.city)}&date=${encodeURIComponent(state.date)}&lang=${encodeURIComponent(getLang())}`;
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Array.isArray(data?.slots) && data.slots.length > 0) {
-        state.slots = data.slots.map((s) => ({
-          time: s.time,
-          available: s.available !== false,
-          capacityLeft: s.capacityLeft ?? 2,
-        }));
-        const currentOk = state.slots.some((s) => s.time === state.time && s.available);
-        if (!currentOk) {
-          const firstOpen = state.slots.find((s) => s.available);
-          if (firstOpen) state.time = firstOpen.time;
-        }
-        renderSlots();
-      }
-    } catch {
-      // Keep default slots smoothly if offline
+    const slots = await fetchAvailabilitySlots(state.city, state.date, getLang());
+    if (!slots) return;
+    state.slots = slots;
+    if (!state.slots.some((s) => s.time === state.time && s.available)) {
+      const firstOpen = state.slots.find((s) => s.available);
+      if (firstOpen) state.time = firstOpen.time;
     }
+    renderSlots();
   }
 
   function updateSummary() {
@@ -316,37 +259,24 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     const q = getCurrentQuote();
     const cityObj = getCityById(state.city);
 
-    if (roomsValEl) roomsValEl.textContent = String(state.rooms);
-    if (bathsValEl) bathsValEl.textContent = String(state.baths);
-    if (sqmRange) sqmRange.value = String(state.sqm);
-    if (sqmValEl) sqmValEl.textContent = `${state.sqm} m²`;
-    if (chkVilla) chkVilla.checked = state.villa;
-    if (chkPet) chkPet.checked = state.petCare;
-    if (chkBaby) chkBaby.checked = state.babyCare;
+    if (el.roomsVal) el.roomsVal.textContent = String(state.rooms);
+    if (el.bathsVal) el.bathsVal.textContent = String(state.baths);
+    if (el.sqmRange) el.sqmRange.value = String(state.sqm);
+    if (el.sqmVal) el.sqmVal.textContent = `${state.sqm} m²`;
+    if (el.chkVilla) el.chkVilla.checked = state.villa;
+    if (el.chkPet) el.chkPet.checked = state.petCare;
+    if (el.chkBaby) el.chkBaby.checked = state.babyCare;
 
-    const cityBadge = document.getElementById('summaryCityBadge');
-    const serviceTitleEl = document.getElementById('summaryServiceTitle');
-    const metaLineEl = document.getElementById('summaryMetaLine');
+    const setTxt = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = val; };
+    const setHidden = (id, hide) => { const n = document.getElementById(id); if (n) n.hidden = hide; };
 
-    if (cityBadge) cityBadge.textContent = `${cityObj.name[lang] || cityObj.name.tr} · ${state.district}`;
-    if (serviceTitleEl) serviceTitleEl.textContent = dict.services.items[q.service]?.title || q.service;
-    if (metaLineEl) {
-      const freqTitle = dict.booking.freqs[state.frequency]?.title || '';
-      const roomUnit = lang === 'tr' ? 'Oda' : lang === 'pl' ? 'Pok.' : lang === 'de' ? 'Zi.' : 'Rooms';
-      const bathUnit = lang === 'tr' ? 'Banyo' : lang === 'pl' ? 'Łaz.' : lang === 'de' ? 'Bad' : 'Bath';
-      metaLineEl.textContent = `${state.rooms} ${roomUnit} · ${state.baths} ${bathUnit} · ${state.sqm} m² · ${freqTitle}`;
-    }
-
+    const roomUnit = lang === 'tr' ? 'Oda' : lang === 'pl' ? 'Pok.' : lang === 'de' ? 'Zi.' : 'Rooms';
+    const bathUnit = lang === 'tr' ? 'Banyo' : lang === 'pl' ? 'Łaz.' : lang === 'de' ? 'Bad' : 'Bath';
     const baseCombined = q.basePrice + q.roomsCost + q.bathsCost + q.extraSqmCost;
-    const setTxt = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = val;
-    };
-    const setHidden = (id, hide) => {
-      const el = document.getElementById(id);
-      if (el) el.hidden = hide;
-    };
 
+    setTxt('summaryCityBadge', `${cityObj.name[lang] || cityObj.name.tr} · ${state.district}`);
+    setTxt('summaryServiceTitle', dict.services.items[q.service]?.title || q.service);
+    setTxt('summaryMetaLine', `${state.rooms} ${roomUnit} · ${state.baths} ${bathUnit} · ${state.sqm} m² · ${dict.booking.freqs[state.frequency]?.title || ''}`);
     setTxt('sumBase', formatMoney(baseCombined, q.currency));
     setHidden('sumVillaRow', q.villaSurcharge <= 0);
     setTxt('sumVilla', `+${formatMoney(q.villaSurcharge, q.currency)}`);
@@ -363,89 +293,56 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     saveDraft();
   }
 
-  // Sound chime engine (actually toggles mute cleanly!)
-  let soundEnabled = true;
-  let audioCtx = null;
-  function playTick() {
-    if (!soundEnabled) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(640, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + 0.06);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.065);
-    } catch {
-      // Safe ignore if browser blocks audio before gesture
-    }
+  // Stepper click + scroll/focus sync
+  function setActiveStep(stepId) {
+    el.stepper?.querySelectorAll('.rx-calc-step').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.stepJump === stepId);
+    });
   }
 
-  const soundBtn = document.getElementById('calcSoundBtn');
-  const soundIcon = document.getElementById('calcSoundIcon');
-  const soundLabel = document.getElementById('calcSoundLabel');
-  soundBtn?.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    soundBtn.setAttribute('aria-pressed', String(soundEnabled));
-    if (soundIcon) soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
-    if (soundLabel) soundLabel.textContent = soundEnabled ? 'Ses: Açık' : 'Ses: Kapalı';
-    if (soundEnabled) playTick();
-  });
-
-  // 3-Step pill navigation inside calculator
-  const calcStepper = document.getElementById('calcStepper');
-  calcStepper?.addEventListener('click', (e) => {
+  el.stepper?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-step-jump]');
     if (!btn) return;
-    playTick();
-    calcStepper.querySelectorAll('.rx-calc-step').forEach((s) => s.classList.toggle('is-active', s === btn));
+    audio.play();
+    setActiveStep(btn.dataset.stepJump);
     document.getElementById(btn.dataset.stepJump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  // Lazy play/pause living character card videos ONLY while visible in viewport
-  const cardVideos = document.querySelectorAll('.rx-calc-bg-video[data-src]');
-  if ('IntersectionObserver' in window && cardVideos.length > 0) {
-    const vidObs = new IntersectionObserver(
+  if ('IntersectionObserver' in window) {
+    const stepObs = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          const vid = entry.target;
-          if (entry.isIntersecting) {
-            if (!vid.src && vid.dataset.src) {
-              vid.src = vid.dataset.src;
-            }
-            vid.play?.().catch(() => {});
-          } else if (!vid.paused) {
-            vid.pause();
-          }
-        });
+        const visible = entries.filter((en) => en.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target?.id) setActiveStep(visible.target.id);
       },
-      { rootMargin: '120px 0px' },
+      { rootMargin: '-25% 0px -45% 0px', threshold: [0.15, 0.5] },
     );
-    cardVideos.forEach((v) => vidObs.observe(v));
+    ['calcStep1', 'calcStep2', 'calcStep3'].forEach((id) => {
+      const node = document.getElementById(id);
+      if (node) stepObs.observe(node);
+    });
   }
 
+  el.soundBtn?.addEventListener('click', () => {
+    audio.toggle();
+    syncSoundLabel();
+  });
+
+  initLivingCardVideos();
   document.getElementById('calcOpenCertBtn')?.addEventListener('click', () => {
     document.getElementById('openCertModalBtn')?.click();
   });
 
-  // --- Event Listeners ---
+  // Form control listeners
   form.querySelectorAll('[data-customer-type]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      playTick();
+      audio.play();
       state.customerType = btn.dataset.customerType === 'corporate' ? 'corporate' : 'personal';
       form.querySelectorAll('[data-customer-type]').forEach((b) => {
         const active = b.dataset.customerType === state.customerType;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-pressed', String(active));
       });
-      if (corpFields) corpFields.hidden = state.customerType !== 'corporate';
+      if (el.corpFields) el.corpFields.hidden = state.customerType !== 'corporate';
       if (state.customerType === 'corporate' && state.service === 'standart') {
         state.service = 'kurumsal';
         renderServiceChips();
@@ -454,19 +351,20 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     });
   });
 
-  serviceChipsWrap?.addEventListener('click', (e) => {
+  el.serviceChips?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-booking-service]');
     if (!btn) return;
+    audio.play();
     state.service = normalizeServiceKey(btn.dataset.bookingService);
     renderServiceChips();
     updateSummary();
   });
 
-  presetChipsWrap?.addEventListener('click', (e) => {
+  el.presetChips?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-preset]');
-    if (!btn) return;
-    const preset = ROOM_PRESETS.find((p) => p.id === btn.dataset.preset);
+    const preset = btn && ROOM_PRESETS.find((p) => p.id === btn.dataset.preset);
     if (!preset) return;
+    audio.play();
     state.rooms = preset.rooms;
     state.baths = preset.baths;
     state.sqm = preset.sqm;
@@ -475,60 +373,37 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     updateSummary();
   });
 
-  document.getElementById('roomsMinus')?.addEventListener('click', () => {
-    state.rooms = Math.max(1, state.rooms - 1);
-    renderPresets();
-    updateSummary();
-  });
+  const bindCounter = (id, key, delta, min, max) => {
+    document.getElementById(id)?.addEventListener('click', () => {
+      audio.play();
+      state[key] = Math.min(max, Math.max(min, state[key] + delta));
+      renderPresets();
+      updateSummary();
+    });
+  };
+  bindCounter('roomsMinus', 'rooms', -1, 1, 12);
+  bindCounter('roomsPlus', 'rooms', 1, 1, 12);
+  bindCounter('bathsMinus', 'baths', -1, 1, 8);
+  bindCounter('bathsPlus', 'baths', 1, 1, 8);
 
-  document.getElementById('roomsPlus')?.addEventListener('click', () => {
-    state.rooms = Math.min(12, state.rooms + 1);
-    renderPresets();
-    updateSummary();
-  });
+  el.sqmRange?.addEventListener('input', (e) => { state.sqm = Number(e.target.value) || 105; updateSummary(); });
+  el.chkVilla?.addEventListener('change', (e) => { state.villa = Boolean(e.target.checked); renderPresets(); updateSummary(); });
+  el.chkPet?.addEventListener('change', (e) => { state.petCare = Boolean(e.target.checked); });
+  el.chkBaby?.addEventListener('change', (e) => { state.babyCare = Boolean(e.target.checked); });
 
-  document.getElementById('bathsMinus')?.addEventListener('click', () => {
-    state.baths = Math.max(1, state.baths - 1);
-    renderPresets();
-    updateSummary();
-  });
-
-  document.getElementById('bathsPlus')?.addEventListener('click', () => {
-    state.baths = Math.min(8, state.baths + 1);
-    renderPresets();
-    updateSummary();
-  });
-
-  sqmRange?.addEventListener('input', (e) => {
-    state.sqm = Number(e.target.value) || 105;
-    updateSummary();
-  });
-
-  chkVilla?.addEventListener('change', (e) => {
-    state.villa = Boolean(e.target.checked);
-    renderPresets();
-    updateSummary();
-  });
-
-  chkPet?.addEventListener('change', (e) => {
-    state.petCare = Boolean(e.target.checked);
-  });
-
-  chkBaby?.addEventListener('change', (e) => {
-    state.babyCare = Boolean(e.target.checked);
-  });
-
-  freqGrid?.addEventListener('click', (e) => {
+  el.freqGrid?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-freq]');
     if (!btn) return;
+    audio.play();
     state.frequency = btn.dataset.freq;
     renderFrequencies();
     updateSummary();
   });
 
-  extrasGrid?.addEventListener('click', (e) => {
+  el.extrasGrid?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-extra-id]');
     if (!btn) return;
+    audio.play();
     const id = btn.dataset.extraId;
     if (state.extras.has(id)) state.extras.delete(id);
     else state.extras.add(id);
@@ -536,32 +411,32 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     updateSummary();
   });
 
-  scentChips?.addEventListener('click', (e) => {
+  el.scentChips?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-scent]');
     if (!btn) return;
     state.scent = btn.dataset.scent;
     renderScents();
   });
 
-  citySelect?.addEventListener('change', (e) => {
+  el.citySelect?.addEventListener('change', (e) => {
     state.city = getCityById(e.target.value).id;
     state.promo = null;
-    if (promoFeedback) promoFeedback.textContent = '';
+    if (el.promoFeedback) el.promoFeedback.textContent = '';
     renderCitiesAndDistricts();
     renderExtras();
     updateSummary();
     refreshAvailability();
   });
 
-  districtSelect?.addEventListener('change', (e) => {
+  el.districtSelect?.addEventListener('change', (e) => {
     state.district = e.target.value;
     updateSummary();
   });
 
-  if (dateInput) {
-    dateInput.min = formatDateISO(new Date());
-    dateInput.value = state.date;
-    dateInput.addEventListener('change', (e) => {
+  if (el.dateInput) {
+    el.dateInput.min = formatDateISO(new Date());
+    el.dateInput.value = state.date;
+    el.dateInput.addEventListener('change', (e) => {
       if (e.target.value) {
         state.date = e.target.value;
         refreshAvailability();
@@ -576,97 +451,47 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     const offset = btn.dataset.dateOffset;
     if (offset === 'weekend') {
       const day = target.getDay();
-      const diff = day === 6 ? 7 : (6 - day + 7) % 7 || 7;
-      target.setDate(target.getDate() + diff);
+      target.setDate(target.getDate() + (day === 6 ? 7 : (6 - day + 7) % 7 || 7));
     } else {
       target.setDate(target.getDate() + (Number(offset) || 1));
     }
     state.date = formatDateISO(target);
-    if (dateInput) dateInput.value = state.date;
+    if (el.dateInput) el.dateInput.value = state.date;
     refreshAvailability();
   });
 
-  slotGrid?.addEventListener('click', (e) => {
+  el.slotGrid?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-slot-time]');
     if (!btn || btn.disabled) return;
     state.time = btn.dataset.slotTime;
     renderSlots();
   });
 
-  // Promo validation (calls /api/promo with unified fallback)
-  promoBtn?.addEventListener('click', async () => {
+  el.promoBtn?.addEventListener('click', async () => {
     const dict = getDict();
-    const code = String(promoInput?.value || '').trim().toUpperCase();
-    const cur = getActiveCurrency();
+    const code = String(el.promoInput?.value || '').trim().toUpperCase();
     const q = getCurrentQuote();
-    const subtotal = q.grossTotal - q.frequencyDiscount;
 
     if (!code) {
       state.promo = null;
-      if (promoFeedback) {
-        promoFeedback.textContent = '';
-        promoFeedback.className = 'rx-field-hint';
-      }
+      if (el.promoFeedback) { el.promoFeedback.textContent = ''; el.promoFeedback.className = 'rx-field-hint'; }
       updateSummary();
       return;
     }
 
-    let resolved = null;
-    let apiAnswered = false;
-    try {
-      const res = await fetch('/api/promo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, currency: cur, lang: getLang(), subtotal }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        apiAnswered = true;
-        if (data?.valid) {
-          resolved = {
-            valid: true,
-            code,
-            type: data.type === 'fixed' ? 'fixed' : 'percent',
-            value: Number(data.discountValue ?? data.value ?? data.discountPercent ?? 0),
-            maxDiscount: data.maxDiscount ? Number(data.maxDiscount) : undefined,
-          };
-        }
-      }
-    } catch {
-      // Fall through to synced local evaluator below
-    }
-
-    if (!apiAnswered) {
-      const local = PROMO_CODES[code];
-      if (local && subtotal >= (local.minAmount?.[cur] || 0)) {
-        resolved = {
-          valid: true,
-          code,
-          type: local.type,
-          value: local.type === 'fixed' ? local.value[cur] : local.value,
-          maxDiscount: local.maxDiscount?.[cur],
-        };
-      }
-    }
-
-    if (resolved && resolved.valid) {
+    const resolved = await evaluatePromoCode(code, getActiveCurrency(), getLang(), q.grossTotal - q.frequencyDiscount);
+    if (resolved?.valid) {
       state.promo = resolved;
-      if (promoFeedback) {
-        promoFeedback.textContent = `${code} — ${dict.booking.promoApplied}`;
-        promoFeedback.className = 'rx-field-hint is-ok';
-      }
+      if (el.promoFeedback) { el.promoFeedback.textContent = `${code} — ${dict.booking.promoApplied}`; el.promoFeedback.className = 'rx-field-hint is-ok'; }
       showToast(`${code} — ${dict.booking.promoApplied}`);
     } else {
       state.promo = null;
-      if (promoFeedback) {
-        promoFeedback.textContent = dict.booking.promoInvalid;
-        promoFeedback.className = 'rx-field-hint is-err';
-      }
+      if (el.promoFeedback) { el.promoFeedback.textContent = dict.booking.promoInvalid; el.promoFeedback.className = 'rx-field-hint is-err'; }
     }
     updateSummary();
   });
 
-  // Reservation Form Submission
+  // Submission
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const dict = getDict();
@@ -685,7 +510,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     const address = String(addressEl?.value || '').trim();
     const notes = String(notesEl?.value || '').trim();
 
-    [nameEl, phoneEl, addressEl].forEach((el) => el?.classList.remove('is-invalid'));
+    [nameEl, phoneEl, addressEl].forEach((n) => n?.classList.remove('is-invalid'));
 
     const digits = phone.replace(/\D/g, '');
     if (name.length < 2 || digits.length < 9 || address.length < 5) {
@@ -695,7 +520,6 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       showToast(dict.booking.validationRequired, 'error');
       return;
     }
-
     if (!consentEl?.checked) {
       showToast(dict.booking.validationConsent, 'error');
       consentEl?.focus();
@@ -703,12 +527,11 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
     }
 
     const quote = getCurrentQuote();
-    const orderCode = generateOrderCode();
     const serviceTitle = dict.services.items[quote.service]?.title || quote.service;
     const cityObj = getCityById(state.city);
 
     const payload = {
-      orderCode,
+      orderCode: generateOrderCode(),
       name,
       phone,
       email,
@@ -740,89 +563,82 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       staffCount: quote.staffCount,
       durationHours: quote.durationHours,
       lang,
-      status: 'Alındı · Ekip Planlanıyor',
+      status: dict.concierge.trackStages?.[0] || 'Planlandı',
       createdAt: new Date().toISOString(),
     };
 
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = dict.booking.submittingBtn;
+    if (el.submitBtn) {
+      el.submitBtn.disabled = true;
+      el.submitBtn.textContent = dict.booking.submittingBtn;
     }
 
-    // Dispatch ONLY to same-origin Cloudflare Pages Functions (zero VDS IP or API key in browser!)
-    await Promise.allSettled([
-      fetch('/api/leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
-      fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
-    ]);
+    const remote = await dispatchReservation(payload);
+    payload.orderCode = remote.orderCode;
 
-    // Persist locally for instant order tracking & account history
     try {
       const existing = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
-      const next = [payload, ...(Array.isArray(existing) ? existing : [])].slice(0, 30);
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(next));
+      localStorage.setItem(ORDERS_KEY, JSON.stringify([payload, ...(Array.isArray(existing) ? existing : [])].slice(0, 30)));
     } catch {
       // Safe ignore
     }
 
-    trackConversion('generate_lead', {
-      city: payload.city,
-      service: payload.serviceType,
-      lang,
-      user: { name, phone },
-    });
-
+    trackConversion('generate_lead', { city: payload.city, service: payload.serviceType, lang, user: { name, phone } });
     state.lastOrder = payload;
     onOrderSaved?.(payload);
 
-    // Render confirmation screen
     if (layout) layout.hidden = true;
     if (successCard) {
       successCard.hidden = false;
       const codeEl = document.getElementById('successOrderCode');
       const detailsEl = document.getElementById('successOrderDetails');
       const waLink = document.getElementById('successWaLink');
+      const zoneNoteEl = document.getElementById('successZoneNotice');
 
-      if (codeEl) codeEl.textContent = orderCode;
+      if (codeEl) codeEl.textContent = payload.orderCode;
+      if (zoneNoteEl) {
+        if (remote.zoneStatus === 'blocked_across_gulf') {
+          zoneNoteEl.textContent = dict.booking.zoneBlockedNote;
+          zoneNoteEl.hidden = false;
+        } else if (remote.zoneStatus === 'warning_outer_corridor') {
+          zoneNoteEl.textContent = dict.booking.zoneOuterNote;
+          zoneNoteEl.hidden = false;
+        } else {
+          zoneNoteEl.hidden = true;
+        }
+      }
       if (detailsEl) {
         detailsEl.innerHTML = `
           <div><span>${escapeHTML(dict.booking.serviceLabel)}</span><strong>${escapeHTML(serviceTitle)}</strong></div>
           <div><span>${escapeHTML(dict.booking.cityLabel)}</span><strong>${escapeHTML(cityObj.name[lang] || cityObj.name.tr)} · ${escapeHTML(state.district)}</strong></div>
           <div><span>${escapeHTML(dict.booking.dateLabel)}</span><strong>${escapeHTML(state.date)} · ${escapeHTML(state.time)}</strong></div>
-          <div><span>${escapeHTML(dict.booking.summaryTotal)}</span><strong class="rx-text-gold">${escapeHTML(payload.priceFormatted)}</strong></div>
+          <div><span>${escapeHTML(dict.booking.summaryTotal)}</span><strong class="rx-calc-gold">${escapeHTML(payload.priceFormatted)}</strong></div>
         `;
       }
       if (waLink) {
-        const waMsg = `Merhaba RELAXAX, ${orderCode} kodlu rezervasyonumu onaylıyorum.\nHizmet: ${serviceTitle}\nKonum: ${cityObj.name.tr} / ${state.district}\nTarih: ${state.date} ${state.time}\nTutar: ${payload.priceFormatted}`;
+        const waMsg = `RELAXAX #${payload.orderCode}\n${serviceTitle}\n${cityObj.name[lang] || cityObj.name.tr} / ${state.district}\n${state.date} ${state.time}\n${payload.priceFormatted}`;
         waLink.href = buildWhatsAppUrl(waMsg);
       }
       successCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = dict.booking.submitBtn;
+    if (el.submitBtn) {
+      el.submitBtn.disabled = false;
+      el.submitBtn.textContent = dict.booking.submitBtn;
     }
   });
 
   // Confirmation card actions
   document.getElementById('copyOrderCodeBtn')?.addEventListener('click', async () => {
     if (!state.lastOrder) return;
-    const ok = await copyToClipboard(state.lastOrder.orderCode);
-    if (ok) showToast(`${state.lastOrder.orderCode} kopyalandı`);
+    if (await copyToClipboard(state.lastOrder.orderCode)) {
+      showToast(`${state.lastOrder.orderCode} ${getDict().booking.copiedToast}`);
+    }
   });
 
   document.getElementById('successCalBtn')?.addEventListener('click', () => {
     if (!state.lastOrder) return;
     const o = state.lastOrder;
-    const ics = buildIcsContent({
+    downloadOrderIcs({
       code: o.orderCode,
       serviceTitle: o.service,
       city: o.city,
@@ -832,21 +648,10 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       timeStr: o.time,
       durationHours: o.durationHours,
     });
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${o.orderCode}.ics`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   document.getElementById('successTrackBtn')?.addEventListener('click', () => {
-    if (state.lastOrder) {
-      onTrackOrder?.(state.lastOrder.orderCode);
-    }
+    if (state.lastOrder) onTrackOrder?.(state.lastOrder.orderCode);
   });
 
   document.getElementById('successNewBtn')?.addEventListener('click', () => {
@@ -856,6 +661,7 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
   });
 
   function renderAll() {
+    syncSoundLabel();
     renderCitiesAndDistricts();
     renderServiceChips();
     renderPresets();
@@ -872,9 +678,10 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
   return {
     renderAll,
     getActiveCurrency,
+    getCityId: () => state.city,
     applyPromoCode(code) {
-      if (promoInput) promoInput.value = code;
-      promoBtn?.click();
+      if (el.promoInput) el.promoInput.value = code;
+      el.promoBtn?.click();
       document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
     },
     selectService(svcId) {
@@ -884,14 +691,13 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
     },
     selectFrequency(freqId) {
-      if (FREQUENCIES[freqId]) {
-        state.frequency = freqId;
-        renderFrequencies();
-        updateSummary();
-        document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
-      }
+      if (!FREQUENCIES[freqId]) return;
+      state.frequency = freqId;
+      renderFrequencies();
+      updateSummary();
+      document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
     },
-    selectCity(cityId) {
+    selectCity(cityId, { scroll = true, silent = false } = {}) {
       const cityObj = getCityById(cityId);
       state.city = cityObj.id;
       state.district = cityObj.districts[0];
@@ -900,17 +706,15 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       renderExtras();
       updateSummary();
       refreshAvailability();
-      showToast(`${cityObj.name[getLang()] || cityObj.name.tr} seçildi`);
-      document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
+      if (!silent) showToast(`${cityObj.name[getLang()] || cityObj.name.tr} ${getDict().booking.citySelectedSuffix}`);
+      if (scroll) document.getElementById('hesapla')?.scrollIntoView({ behavior: 'smooth' });
     },
     prefillUser(user) {
       if (!user) return;
-      const nameEl = document.getElementById('custName');
-      const phoneEl = document.getElementById('custPhone');
-      const emailEl = document.getElementById('custEmail');
-      if (nameEl && !nameEl.value && user.name) nameEl.value = user.name;
-      if (phoneEl && !phoneEl.value && user.phone) phoneEl.value = user.phone;
-      if (emailEl && !emailEl.value && user.email) emailEl.value = user.email;
+      const fillIfEmpty = (id, val) => { const n = document.getElementById(id); if (n && !n.value && val) n.value = val; };
+      fillIfEmpty('custName', user.name);
+      fillIfEmpty('custPhone', user.phone);
+      fillIfEmpty('custEmail', user.email);
     },
   };
 }
