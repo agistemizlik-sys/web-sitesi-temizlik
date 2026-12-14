@@ -73,18 +73,28 @@ function bootstrap() {
     });
   }
 
-  // Render Manifesto
+  // Render Manifesto (with archived luxury interior visuals)
   function renderManifesto() {
     const grid = document.getElementById('manifestoGrid');
     if (!grid) return;
     const dict = getCurrentDict();
+    const manifestoVisuals = [
+      '/images/card_detayli_bg.webp',
+      '/videos/journey_hd/f_040.webp',
+      '/images/card_dezenfeksiyon_bg.webp',
+    ];
     grid.innerHTML = dict.manifesto.items
       .map(
-        (item) => `
+        (item, idx) => `
         <article class="rx-manifesto__item">
-          <span class="rx-manifesto__num">${escapeHTML(item.num)}</span>
-          <h3 class="rx-manifesto__title">${escapeHTML(item.title)}</h3>
-          <p class="rx-muted">${escapeHTML(item.desc)}</p>
+          <div class="rx-manifesto__media">
+            <img src="${manifestoVisuals[idx] || manifestoVisuals[0]}" alt="${escapeHTML(item.title)}" loading="lazy" />
+            <span class="rx-manifesto__num">${escapeHTML(item.num)}</span>
+          </div>
+          <div class="rx-manifesto__body">
+            <h3 class="rx-manifesto__title">${escapeHTML(item.title)}</h3>
+            <p class="rx-muted">${escapeHTML(item.desc)}</p>
+          </div>
         </article>`,
       )
       .join('');
@@ -138,43 +148,60 @@ function bootstrap() {
     });
   }
 
-  // Render 3-Tier Editorial Packages
+  // Render 3-Tier Editorial Packages (with archived luxury visual headers)
   function renderPackages() {
     const grid = document.getElementById('packagesGrid');
     if (!grid) return;
     const dict = getCurrentDict();
+    const planVisuals = [
+      '/images/card_standart_bg.webp',
+      '/videos/journey_hd/f_001.webp',
+      '/images/card_kurumsal_bg.webp',
+    ];
     grid.innerHTML = dict.packages.items
       .map(
-        (plan) => `
+        (plan, idx) => `
         <article class="rx-plan${plan.recommended ? ' rx-plan--rec' : ''}">
-          <div class="rx-plan__head">
-            <span class="rx-mono rx-text-dim">${escapeHTML(plan.index)}</span>
-            <span class="rx-badge ${plan.recommended ? 'rx-badge--gold' : 'rx-badge--sage'}">
+          <div class="rx-plan__media">
+            <img src="${planVisuals[idx] || planVisuals[0]}" alt="${escapeHTML(plan.name)}" loading="lazy" />
+            <span class="rx-badge rx-plan__media-badge ${plan.recommended ? 'rx-badge--gold' : 'rx-badge--sage'}">
               ${escapeHTML(plan.recommended ? dict.packages.recBadge : plan.discount)}
             </span>
           </div>
-          <h3 class="rx-plan__name">${escapeHTML(plan.name)}</h3>
-          <p class="rx-muted">${escapeHTML(plan.desc)}</p>
-          <ul class="rx-plan__list">
-            ${plan.features.map((f) => `<li>${escapeHTML(f)}</li>`).join('')}
-          </ul>
-          <button type="button" class="rx-btn ${plan.recommended ? 'rx-btn--solid' : 'rx-btn--line'} rx-btn--full" data-pick-freq="${plan.freq}">
-            ${escapeHTML(plan.cta)}
-          </button>
+          <div class="rx-plan__body">
+            <div class="rx-plan__head">
+              <span class="rx-mono rx-text-dim">${escapeHTML(plan.index)}</span>
+              <span class="rx-badge rx-badge--sage">${escapeHTML(plan.discount)}</span>
+            </div>
+            <h3 class="rx-plan__name">${escapeHTML(plan.name)}</h3>
+            <p class="rx-muted">${escapeHTML(plan.desc)}</p>
+            <ul class="rx-plan__list">
+              ${plan.features.map((f) => `<li>${escapeHTML(f)}</li>`).join('')}
+            </ul>
+            <button type="button" class="rx-btn ${plan.recommended ? 'rx-btn--solid' : 'rx-btn--line'} rx-btn--full" data-pick-freq="${plan.freq}">
+              ${escapeHTML(plan.cta)}
+            </button>
+          </div>
         </article>`,
       )
       .join('');
   }
 
-  // Render 3-Country Selector Cards (TR Active, PL Active, DE Inactive)
+  // Render 3-Country Selector Cards (TR Active, PL Active, DE Inactive — with archived visuals & flags)
   function renderCountries() {
     const grid = document.getElementById('countryCardsGrid');
     if (!grid) return;
+    const countryMeta = {
+      TR: { bg: '/images/izmir_landmark.webp', flag: '/images/country_tr.webp' },
+      PL: { bg: '/images/warszawa_landmark.webp', flag: '/images/country_pl.webp' },
+      DE: { bg: '/images/banner_germany_soon.webp', flag: null },
+    };
     grid.innerHTML = COUNTRIES.map((country) => {
       const isSelected = country.active && country.id === activeCountryTab;
       const name = country.name[currentLang] || country.name.tr;
       const hint = country.citiesHint[currentLang] || country.citiesHint.tr;
       const status = country.status[currentLang] || country.status.tr;
+      const media = countryMeta[country.id] || countryMeta.DE;
       return `
         <button
           type="button"
@@ -183,14 +210,24 @@ function bootstrap() {
           aria-selected="${isSelected}"
           ${country.active ? `data-country-tab="${country.id}"` : 'disabled aria-disabled="true"'}
         >
-          <div class="rx-country-card__top">
-            <span class="rx-country-card__code">${escapeHTML(country.code)}</span>
-            <span class="rx-badge ${country.active ? 'rx-badge--sage' : 'rx-badge--muted'}">
-              ${country.active ? '' : '🔒 '}${escapeHTML(status)}
-            </span>
+          <div class="rx-country-card__media">
+            <img src="${media.bg}" alt="${escapeHTML(name)}" loading="lazy" />
+            ${
+              media.flag
+                ? `<span class="rx-country-card__flag"><img src="${media.flag}" alt="${escapeHTML(country.code)}" loading="lazy" /></span>`
+                : ''
+            }
           </div>
-          <strong class="rx-country-card__name">${escapeHTML(name)}</strong>
-          <span class="rx-country-card__hint">${escapeHTML(hint)}</span>
+          <div class="rx-country-card__body">
+            <div class="rx-country-card__top">
+              <span class="rx-country-card__code">${escapeHTML(country.code)}</span>
+              <span class="rx-badge ${country.active ? 'rx-badge--sage' : 'rx-badge--muted'}">
+                ${country.active ? '' : '🔒 '}${escapeHTML(status)}
+              </span>
+            </div>
+            <strong class="rx-country-card__name">${escapeHTML(name)}</strong>
+            <span class="rx-country-card__hint">${escapeHTML(hint)}</span>
+          </div>
         </button>`;
     }).join('');
   }

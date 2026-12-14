@@ -27,6 +27,10 @@ export const MEDIA = {
   city_Warszawa: require('../../assets/media/warszawa_landmark.webp'),
   city_Krakow: require('../../assets/media/krakow_landmark.webp'),
 
+  country_TR: require('../../assets/media/country_tr.webp'),
+  country_PL: require('../../assets/media/country_pl.webp'),
+  banner_DE_soon: require('../../assets/media/banner_germany_soon.webp'),
+
   footerCatPoster: require('../../assets/media/footer_batman_cat_poster.webp'),
   footerCatVideo: require('../../assets/media/footer_batman_cat.mp4'),
 

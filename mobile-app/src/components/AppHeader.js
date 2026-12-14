@@ -16,14 +16,14 @@ export default function AppHeader({
 }) {
   const isDarkUi = darkMode || overHero;
   const bg = overHero
-    ? 'rgba(12, 10, 9, 0.34)'
+    ? 'rgba(12, 10, 9, 0.42)'
     : darkMode
-      ? 'rgba(7, 11, 20, 0.94)'
-      : 'rgba(247, 244, 238, 0.94)';
+      ? 'rgba(7, 11, 20, 0.97)'
+      : 'rgba(247, 244, 238, 0.98)';
   const border = overHero
-    ? 'rgba(255, 255, 255, 0.14)'
+    ? 'rgba(255, 255, 255, 0.16)'
     : darkMode
-      ? 'rgba(251, 191, 36, 0.22)'
+      ? 'rgba(251, 191, 36, 0.24)'
       : COLORS.line;
   const ink = isDarkUi ? '#ffffff' : COLORS.ink;
   const subPillBg = overHero

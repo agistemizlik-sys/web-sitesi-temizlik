@@ -137,10 +137,22 @@ export async function fetchAvailabilitySlots(city, date, lang) {
   }
 }
 
+function normalizePromo(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I')
+    .replace(/ş/gi, 'S')
+    .replace(/ğ/gi, 'G')
+    .replace(/ü/gi, 'U')
+    .replace(/ö/gi, 'O')
+    .replace(/ç/gi, 'C')
+    .toUpperCase();
+}
+
 export async function evaluatePromoCode(rawCode, currency, lang, subtotal) {
-  const code = String(rawCode || '').trim().toUpperCase();
+  const code = normalizePromo(rawCode);
   if (!code) return null;
-  let apiAnswered = false;
   try {
     const res = await fetch(`${API_ORIGIN}/api/promo`, {
       method: 'POST',
@@ -149,7 +161,6 @@ export async function evaluatePromoCode(rawCode, currency, lang, subtotal) {
     });
     if (res.ok) {
       const data = await res.json();
-      apiAnswered = true;
       if (data?.valid) {
         const localFallback = PROMO_CODES[code];
         let parsedType = data.type === 'fixed' ? 'fixed' : 'percent';
@@ -177,23 +188,20 @@ export async function evaluatePromoCode(rawCode, currency, lang, subtotal) {
           };
         }
       }
-      return null;
     }
   } catch {
     // Fall through to synced local evaluator below
   }
 
-  if (!apiAnswered) {
-    const local = PROMO_CODES[code];
-    if (local && subtotal >= (local.minAmount?.[currency] || 0)) {
-      return {
-        valid: true,
-        code,
-        type: local.type,
-        value: local.type === 'fixed' ? local.value[currency] : local.value,
-        maxDiscount: local.maxDiscount?.[currency],
-      };
-    }
+  const local = PROMO_CODES[code];
+  if (local && subtotal >= (local.minAmount?.[currency] || 0)) {
+    return {
+      valid: true,
+      code,
+      type: local.type,
+      value: local.type === 'fixed' ? local.value[currency] : local.value,
+      maxDiscount: local.maxDiscount?.[currency],
+    };
   }
   return null;
 }

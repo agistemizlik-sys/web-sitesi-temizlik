@@ -10,7 +10,7 @@ export const TRANSLATIONS = {
     metaTitle: 'RELAXAX — Mimari Hassasiyette Lüks Ev & Ofis Temizliği',
     metaDesc: 'HEPA-14 filtrasyon, 140°C buhar teknolojisi, 48 nokta dijital hijyen protokolü ve canlı ekip takibi ile İzmir, Gaziantep, Kocaeli, Varşova ve Krakov’da ayrıcalıklı temizlik.',
     nav: {
-      tour: 'Ev Turu',
+      tour: 'Ana Sayfa',
       services: 'Hizmetler',
       concierge: 'Canlı Takip',
       calc: 'Fiyat Hesapla',
@@ -119,9 +119,9 @@ export const TRANSLATIONS = {
           heading: '60 saniyede şeffaf talep',
           sub: 'Oda sayısı ve ihtiyaçlarınızı seçtiğiniz anda net fiyat ve müsait ekip görünür.',
           custTime: 'MÜŞTERİ · 09:12',
-          custMsg: 'Yarın sabah 10:30 için Kadıköy’de 3+1 detaylı temizlik planlayabilir miyiz?',
+          custMsg: 'Yarın sabah 10:30 için Karşıyaka’da 3+1 detaylı temizlik planlayabilir miyiz?',
           tools: [
-            { fn: 'bolge.kontrol', arg: 'Kadıköy · 2 Uzman Müsait' },
+            { fn: 'bolge.kontrol', arg: 'Karşıyaka · 2 Uzman Müsait' },
             { fn: 'fiyat.hesapla', arg: '₺3.700 · HEPA-14 Dahil' },
           ],
           agentTime: 'CONCIERGE · 09:12',
@@ -261,7 +261,7 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'EVİNİZ İÇİN TEMİZLİK HESAPLAYICI',
-      calcPill: 'HIZLI REZERVASYON',
+      calcPill: '04 · HIZLI REZERVASYON',
       soundOn: 'Ses: Açık',
       soundOff: 'Ses: Kapalı',
       stepTab1: 'Daire & Sıklık',
@@ -513,7 +513,7 @@ export const TRANSLATIONS = {
     metaTitle: 'RELAXAX — Architectural-Grade Luxury Home & Office Cleaning',
     metaDesc: 'HEPA-14 filtration, 140°C dry steam, 48-point digital hygiene protocol and live crew tracking in Izmir, Gaziantep, Kocaeli, Warsaw, and Krakow.',
     nav: {
-      tour: 'Residence Tour',
+      tour: 'Home',
       services: 'Services',
       concierge: 'Live Track',
       calc: 'Calculator',
@@ -746,7 +746,7 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'HOME CLEANING PRICE CALCULATOR',
-      calcPill: 'QUICK BOOKING',
+      calcPill: '04 · QUICK BOOKING',
       soundOn: 'Sound: On',
       soundOff: 'Sound: Off',
       stepTab1: 'Home & Plan',
@@ -968,7 +968,7 @@ export const TRANSLATIONS = {
     metaTitle: 'RELAXAX — Luksusowe Sprzątanie Domów i Biur | Warszawa & Turcja',
     metaDesc: 'Filtracja HEPA-14, para 140°C, cyfrowy protokół 48 punktów i śledzenie zespołu na żywo w Warszawie oraz 9 miastach Turcji.',
     nav: {
-      tour: 'Spacer po Domu',
+      tour: 'Start',
       services: 'Usługi',
       concierge: 'Śledzenie',
       calc: 'Kalkulator',
@@ -1050,7 +1050,7 @@ export const TRANSLATIONS = {
       titleEm: 'na żywo.',
       lead: 'Od rezerwacji po odbiór kluczy — śledź zespół i postęp prac w każdym pomieszczeniu.',
       consoleTitle: 'RELAXAX Concierge',
-      consoleSub: 'Warszawa · Stambuł · 10 Miast',
+      consoleSub: 'Izmir · Gaziantep · Kocaeli · Warszawa · Kraków',
       consoleStatus: 'ONLINE · 08:00–22:00',
       steps: [
         {
@@ -1173,7 +1173,7 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'KALKULATOR SPRZĄTANIA DLA TWOJEGO DOMU',
-      calcPill: 'SZYBKA REZERWACJA',
+      calcPill: '04 · SZYBKA REZERWACJA',
       soundOn: 'Dźwięk: Włączony',
       soundOff: 'Dźwięk: Wyłączony',
       stepTab1: 'Mieszkanie i Częstotliwość',
@@ -1370,7 +1370,7 @@ export const TRANSLATIONS = {
     metaTitle: 'RELAXAX — Luxus-Haus- & Büroreinigung auf Architekturniveau',
     metaDesc: 'HEPA-14-Filtration, 140°C Dampftechnik, 48-Punkte-Hygieneprotokoll und Live-Team-Tracking in Izmir, Gaziantep, Kocaeli, Warschau und Krakau.',
     nav: {
-      tour: 'Hausrundgang',
+      tour: 'Startseite',
       services: 'Leistungen',
       concierge: 'Live-Tracking',
       calc: 'Preisrechner',
@@ -1526,7 +1526,7 @@ export const TRANSLATIONS = {
     booking: {
       num: '04',
       calcHeadline: 'REINIGUNGSRECHNER FÜR IHR ZUHAUSE',
-      calcPill: 'SCHNELLBUCHUNG',
+      calcPill: '04 · SCHNELLBUCHUNG',
       soundOn: 'Ton: An',
       soundOff: 'Ton: Aus',
       stepTab1: 'Wohnung & Rhythmus',

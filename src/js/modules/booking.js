@@ -397,6 +397,9 @@ export function initBooking({ getDict, getLang, onTrackOrder, onOrderSaved }) {
       if (state.customerType === 'corporate' && state.service === 'standart') {
         state.service = 'kurumsal';
         renderServiceChips();
+      } else if (state.customerType === 'personal' && state.service === 'kurumsal') {
+        state.service = 'standart';
+        renderServiceChips();
       }
       const allowedIds = new Set(getExtrasForCustomerType(state.customerType).map((x) => x.id));
       state.extras.forEach((id) => {

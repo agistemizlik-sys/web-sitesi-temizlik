@@ -430,8 +430,11 @@ function AppShell() {
         onClose={() => setDrawerOpen(false)}
         onNavigate={(tab, section) => {
           setActiveTab(tab);
-          if (tab === 'explore' && section) {
-            setExploreScrollTarget(section);
+          if (tab === 'explore') {
+            setHeroInView(!section || section === 'top');
+            if (section) setExploreScrollTarget(section);
+          } else {
+            setHeroInView(false);
           }
         }}
         onSelectLang={handleSelectLanguage}
@@ -497,12 +500,12 @@ const styles = StyleSheet.create({
   toastWrap: {
     position: 'absolute',
     top: 66,
-    left: 16,
-    right: 16,
+    alignSelf: 'center',
+    maxWidth: 380,
     zIndex: 90,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: RADII.tile,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: RADII.pill,
     borderWidth: 1,
     ...SHADOWS.card,
   },

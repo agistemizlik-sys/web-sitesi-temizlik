@@ -155,8 +155,23 @@ export async function fetchAvailabilitySlots(city, date, lang) {
   }
 }
 
-export async function evaluatePromoCode(code, currency, lang, subtotal) {
-  let apiAnswered = false;
+function normalizePromo(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I')
+    .replace(/ş/gi, 'S')
+    .replace(/ğ/gi, 'G')
+    .replace(/ü/gi, 'U')
+    .replace(/ö/gi, 'O')
+    .replace(/ç/gi, 'C')
+    .toUpperCase();
+}
+
+export async function evaluatePromoCode(rawCode, currency, lang, subtotal) {
+  const code = normalizePromo(rawCode);
+  if (!code) return null;
+
   try {
     const res = await fetch('/api/promo', {
       method: 'POST',
@@ -165,33 +180,33 @@ export async function evaluatePromoCode(code, currency, lang, subtotal) {
     });
     if (res.ok) {
       const data = await res.json();
-      apiAnswered = true;
       if (data?.valid) {
-        return {
-          valid: true,
-          code,
-          type: data.type === 'fixed' ? 'fixed' : 'percent',
-          value: Number(data.discountValue ?? data.value ?? data.discountPercent ?? 0),
-          maxDiscount: data.maxDiscount ? Number(data.maxDiscount) : undefined,
-        };
+        const localFallback = PROMO_CODES[code];
+        const parsedVal = Number(data.discountValue ?? data.value ?? data.discountPercent ?? 0);
+        if (parsedVal > 0) {
+          return {
+            valid: true,
+            code,
+            type: data.type === 'fixed' ? 'fixed' : 'percent',
+            value: parsedVal,
+            maxDiscount: data.maxDiscount ? Number(data.maxDiscount) : localFallback?.maxDiscount?.[currency],
+          };
+        }
       }
-      return null;
     }
   } catch {
     // Fall through to synced local evaluator below
   }
 
-  if (!apiAnswered) {
-    const local = PROMO_CODES[code];
-    if (local && subtotal >= (local.minAmount?.[currency] || 0)) {
-      return {
-        valid: true,
-        code,
-        type: local.type,
-        value: local.type === 'fixed' ? local.value[currency] : local.value,
-        maxDiscount: local.maxDiscount?.[currency],
-      };
-    }
+  const local = PROMO_CODES[code];
+  if (local && subtotal >= (local.minAmount?.[currency] || 0)) {
+    return {
+      valid: true,
+      code,
+      type: local.type,
+      value: local.type === 'fixed' ? local.value[currency] : local.value,
+      maxDiscount: local.maxDiscount?.[currency],
+    };
   }
   return null;
 }

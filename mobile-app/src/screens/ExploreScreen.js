@@ -174,8 +174,12 @@ export default function ExploreScreen({
   useEffect(() => {
     if (!scrollTarget) return;
     if (scrollTarget === 'top') {
+      lastInHeroRef.current = true;
+      onHeroPresenceChange?.(true);
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } else if (sectionY.current[scrollTarget] !== undefined) {
+      lastInHeroRef.current = false;
+      onHeroPresenceChange?.(false);
       const baseOffset = scrollTarget === 'manifesto' ? 0 : sectionY.current.manifesto ?? heroTrackH;
       scrollRef.current?.scrollTo({
         y: Math.max(0, baseOffset + sectionY.current[scrollTarget] - 62),
@@ -183,7 +187,7 @@ export default function ExploreScreen({
       });
     }
     onClearScrollTarget?.();
-  }, [scrollTarget, onClearScrollTarget, heroTrackH]);
+  }, [scrollTarget, onClearScrollTarget, heroTrackH, onHeroPresenceChange]);
 
   const applyProgress = (p) => {
     const videoP = Math.max(0, Math.min(1, p / HERO_VIDEO_END_P));
@@ -193,12 +197,6 @@ export default function ExploreScreen({
     const pct = Math.round(videoP * 100);
     setHeroScrollPct((prev) => (prev === pct ? prev : pct));
     setHeroExitP((prev) => (Math.abs(prev - easedExit) < 0.01 ? prev : easedExit));
-
-    const inHero = p < 0.9;
-    if (inHero !== lastInHeroRef.current) {
-      lastInHeroRef.current = inHero;
-      onHeroPresenceChange?.(inHero);
-    }
 
     const frameIdx = Math.min(HERO_FRAME_COUNT - 1, Math.max(0, Math.round(videoP * (HERO_FRAME_COUNT - 1))));
     if (frameIdx !== lastFrameRef.current) {
@@ -213,6 +211,12 @@ export default function ExploreScreen({
 
   const handleScroll = (e) => {
     const y = e?.nativeEvent?.contentOffset?.y || 0;
+    const inHeroNow = y < Math.max(200, heroTrackH - stageH * 0.28);
+    if (inHeroNow !== lastInHeroRef.current) {
+      lastInHeroRef.current = inHeroNow;
+      onHeroPresenceChange?.(inHeroNow);
+    }
+
     const p = Math.max(0, Math.min(1, y / heroScrollable));
     targetPRef.current = p;
 
@@ -251,6 +255,7 @@ export default function ExploreScreen({
   };
 
   const filteredCities = CITIES.filter((c) => c.country === countryTab);
+  const isWide = (winW || 390) >= 700;
   const wordmarkSize = Math.min(116, Math.max(46, Math.round((winW || 390) * 0.125)));
 
   const heroStageInner = (
@@ -299,7 +304,7 @@ export default function ExploreScreen({
           'rgba(12, 10, 9, 0.80)',
         ]}
         locations={[0, 0.28, 0.68, 1]}
-        style={styles.heroOverlay}
+        style={[styles.heroOverlay, { paddingBottom: isWide ? 88 : 138 }]}
       >
         {/* Top Meta Strip (below floating header) */}
         <View style={[styles.heroTopBar, { opacity: Math.max(0, 1 - heroExitP * 1.2) }]}>
@@ -448,20 +453,36 @@ export default function ExploreScreen({
         }}
       >
         <View style={styles.sheetTopHandle} />
-        <View style={styles.sectionsInner}>
-          {/* 2. MANIFESTO STRIP */}
+        <View style={[styles.sectionsInner, isWide && { maxWidth: 1080 }]}>
+          {/* 2. MANIFESTO STRIP (with archived luxury interior visuals) */}
           <View style={styles.sectionBlock}>
             <Text style={styles.sectionEyebrow}>{dict.manifesto.eyebrow}</Text>
-            <View style={styles.manifestoStack}>
-              {dict.manifesto.items.map((item) => (
-                <View key={item.num} style={styles.manifestoCard}>
-                  <Text style={styles.manifestoNum}>{item.num}</Text>
-                  <View style={styles.manifestoTextCol}>
-                    <Text style={styles.manifestoTitle}>{item.title}</Text>
-                    <Text style={styles.mutedBody}>{item.desc}</Text>
+            <View style={[styles.manifestoStack, isWide && styles.threeColRow]}>
+              {dict.manifesto.items.map((item, idx) => {
+                const manifestoMedia = [
+                  MEDIA.svc_detayli,
+                  MEDIA.roomLiving,
+                  MEDIA.svc_dezenfeksiyon,
+                ];
+                return (
+                  <View key={item.num} style={[styles.manifestoCard, isWide && styles.threeColItem]}>
+                    <View style={styles.manifestoMediaWrap}>
+                      <Image
+                        source={manifestoMedia[idx] || MEDIA.svc_detayli}
+                        style={styles.manifestoImg}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.manifestoNumPill}>
+                        <Text style={styles.manifestoNumText}>{item.num}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.manifestoBody}>
+                      <Text style={styles.manifestoTitle}>{item.title}</Text>
+                      <Text style={styles.mutedBody}>{item.desc}</Text>
+                    </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
             <Text style={styles.manifestoFoot}>{dict.manifesto.foot}</Text>
           </View>
@@ -474,20 +495,32 @@ export default function ExploreScreen({
         }}
       >
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionNum}>{dict.cities.num}</Text>
+          <Text style={styles.sectionNum}>01</Text>
           <Text style={styles.sectionTitle}>
             {dict.cities.title} <Text style={styles.sectionTitleEm}>{dict.cities.titleEm}</Text>
           </Text>
           <Text style={styles.sectionLead}>{dict.cities.lead}</Text>
         </View>
 
-        {/* 3 Country Selector Cards */}
-        <View style={styles.countryCardsStack}>
+        {/* 3 Country Selector Cards (with scenic visuals & archived HD flags) */}
+        <View style={[styles.countryCardsStack, isWide && styles.threeColRow]}>
           {COUNTRIES.map((country) => {
             const isSelected = country.active && country.id === countryTab;
             const cName = country.name[lang] || country.name.tr;
             const cHint = country.citiesHint[lang] || country.citiesHint.tr;
             const cStatus = country.status[lang] || country.status.tr;
+            const countryBg =
+              country.id === 'TR'
+                ? MEDIA.city_Izmir
+                : country.id === 'PL'
+                  ? MEDIA.city_Warszawa
+                  : MEDIA.banner_DE_soon;
+            const countryFlag =
+              country.id === 'TR'
+                ? MEDIA.country_TR
+                : country.id === 'PL'
+                  ? MEDIA.country_PL
+                  : null;
 
             return (
               <TouchableOpacity
@@ -495,6 +528,7 @@ export default function ExploreScreen({
                 disabled={!country.active}
                 style={[
                   styles.countryCard,
+                  isWide && styles.threeColItem,
                   isSelected && styles.countryCardActive,
                   !country.active && styles.countryCardInactive,
                 ]}
@@ -507,63 +541,87 @@ export default function ExploreScreen({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isSelected, disabled: !country.active }}
               >
-                <View style={styles.countryCardTop}>
-                  <View
-                    style={[
-                      styles.countryCodePill,
-                      !country.active && styles.countryCodePillMuted,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.countryCodeText,
-                        !country.active && styles.countryCodeTextMuted,
-                      ]}
-                    >
-                      {country.code}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.countryStatusPill,
-                      country.active ? styles.countryStatusActive : styles.countryStatusMuted,
-                    ]}
-                  >
-                    {!country.active && <Lock size={10} color={COLORS.ink3} />}
-                    <Text
-                      style={[
-                        styles.countryStatusText,
-                        { color: country.active ? COLORS.sage : COLORS.ink3 },
-                      ]}
-                    >
-                      {cStatus}
-                    </Text>
-                  </View>
+                <View style={styles.countryMediaWrap}>
+                  <Image
+                    source={countryBg}
+                    style={[styles.countryBgImg, !country.active && { opacity: 0.45 }]}
+                    resizeMode="cover"
+                  />
+                  <LinearGradient
+                    colors={['rgba(12, 10, 9, 0.12)', 'rgba(12, 10, 9, 0.56)']}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  {countryFlag && (
+                    <View style={styles.countryFlagWrap}>
+                      <Image source={countryFlag} style={styles.countryFlagImg} resizeMode="cover" />
+                    </View>
+                  )}
                 </View>
 
-                <Text
-                  style={[
-                    styles.countryCardName,
-                    !country.active && { color: COLORS.ink3 },
-                  ]}
-                >
-                  {cName}
-                </Text>
-                <Text style={styles.countryCardHint}>{cHint}</Text>
+                <View style={styles.countryCardBody}>
+                  <View style={styles.countryCardTop}>
+                    <View
+                      style={[
+                        styles.countryCodePill,
+                        !country.active && styles.countryCodePillMuted,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.countryCodeText,
+                          !country.active && styles.countryCodeTextMuted,
+                        ]}
+                      >
+                        {country.code}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.countryStatusPill,
+                        country.active ? styles.countryStatusActive : styles.countryStatusMuted,
+                      ]}
+                    >
+                      {!country.active && <Lock size={10} color={COLORS.ink3} />}
+                      <Text
+                        style={[
+                          styles.countryStatusText,
+                          { color: country.active ? COLORS.sage : COLORS.ink3 },
+                        ]}
+                      >
+                        {cStatus}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.countryCardName,
+                      !country.active && { color: COLORS.ink3 },
+                    ]}
+                  >
+                    {cName}
+                  </Text>
+                  <Text style={styles.countryCardHint}>{cHint}</Text>
+                </View>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Active Cities Grid for Selected Country */}
+        {/* Active Cities Grid for Selected Country (3 symmetric cols on desktop, 2+1 full-span on mobile) */}
         <View style={styles.citiesGrid}>
           {filteredCities.map((city, idx) => {
             const isSelected = city.id === activeCityId;
             const cityName = city.name[lang] || city.name.tr;
             const cityRegion = city.region[lang] || city.region.tr;
             const imgSrc = MEDIA[`city_${city.id}`] || MEDIA.city_Izmir;
-            const isFullSpan = filteredCities.length === 3 && idx === 0;
+            const isFullSpan = !isWide && filteredCities.length === 3 && idx === 0;
+            const desktopColStyle = isWide
+              ? filteredCities.length === 3
+                ? styles.threeColItem
+                : { width: '48.8%' }
+              : null;
 
             return (
               <TouchableOpacity
@@ -571,12 +629,13 @@ export default function ExploreScreen({
                 style={[
                   styles.cityCard,
                   isFullSpan && styles.cityCardFull,
+                  desktopColStyle,
                   isSelected && styles.cityCardSelected,
                 ]}
                 onPress={() => onSelectCity(city.id)}
                 activeOpacity={0.86}
               >
-                <View style={[styles.cityMediaWrap, isFullSpan && { height: 148 }]}>
+                <View style={[styles.cityMediaWrap, (isFullSpan || isWide) && { height: 152 }]}>
                   <Image source={imgSrc} style={styles.cityImg} resizeMode="cover" />
                   <View style={styles.cityEtaPill}>
                     <Text style={styles.cityEtaText}>{formatCityEta(city, lang)}</Text>
@@ -614,14 +673,14 @@ export default function ExploreScreen({
         }}
       >
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionNum}>{dict.services.num}</Text>
+          <Text style={styles.sectionNum}>02</Text>
           <Text style={styles.sectionTitle}>
             {dict.services.title} <Text style={styles.sectionTitleEm}>{dict.services.titleEm}</Text>
           </Text>
           <Text style={styles.sectionLead}>{dict.services.lead}</Text>
         </View>
 
-        <View style={styles.servicesList}>
+        <View style={[styles.servicesList, isWide && styles.threeColRow]}>
           {Object.values(SERVICES).map((svc) => {
             const copy = dict.services.items[svc.id];
             const tags = svc.tags[lang] || svc.tags.tr;
@@ -646,7 +705,7 @@ export default function ExploreScreen({
                 : imgSrc?.uri || imgSrc?.default || '';
 
             return (
-              <View key={svc.id} style={styles.svcCard}>
+              <View key={svc.id} style={[styles.svcCard, isWide && styles.threeColItem]}>
                 <View style={styles.svcMediaWrap}>
                   <Image source={imgSrc} style={styles.svcImage} resizeMode="cover" />
                   {Platform.OS === 'web' && vidUri
@@ -706,7 +765,7 @@ export default function ExploreScreen({
         </View>
       </View>
 
-      {/* 4. 04 PACKAGES */}
+      {/* 4. 03 PACKAGES (with archived luxury visual headers + fixed full-height CTA buttons!) */}
       <View
         style={styles.sectionBlock}
         onLayout={(e) => {
@@ -714,21 +773,33 @@ export default function ExploreScreen({
         }}
       >
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionNum}>{dict.packages.num}</Text>
+          <Text style={styles.sectionNum}>03</Text>
           <Text style={styles.sectionTitle}>
             {dict.packages.title} <Text style={styles.sectionTitleEm}>{dict.packages.titleEm}</Text>
           </Text>
           <Text style={styles.sectionLead}>{dict.packages.lead}</Text>
         </View>
 
-        <View style={styles.packagesStack}>
-          {dict.packages.items.map((pkg) => {
+        <View style={[styles.packagesStack, isWide && styles.threeColRow]}>
+          {dict.packages.items.map((pkg, pkgIdx) => {
             const isRec = Boolean(pkg.recommended);
+            const pkgMedia = [MEDIA.svc_standart, MEDIA.roomFoyer, MEDIA.svc_kurumsal];
             return (
-              <View key={pkg.name} style={[styles.pkgCard, isRec && styles.pkgCardRec]}>
-                <View style={styles.pkgTopRow}>
-                  <Text style={styles.pkgIndex}>{pkg.index}</Text>
-                  <View style={styles.pkgBadges}>
+              <View
+                key={pkg.name}
+                style={[styles.pkgCard, isWide && styles.threeColItem, isRec && styles.pkgCardRec]}
+              >
+                <View style={styles.pkgMediaWrap}>
+                  <Image
+                    source={pkgMedia[pkgIdx] || MEDIA.svc_standart}
+                    style={styles.pkgMediaImg}
+                    resizeMode="cover"
+                  />
+                  <LinearGradient
+                    colors={['rgba(12, 10, 9, 0.08)', 'rgba(12, 10, 9, 0.50)']}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.pkgMediaBadges}>
                     {isRec && (
                       <View style={styles.recBadge}>
                         <Text style={styles.recBadgeText}>{dict.packages.recBadge}</Text>
@@ -740,34 +811,40 @@ export default function ExploreScreen({
                   </View>
                 </View>
 
-                <Text style={styles.pkgName}>{pkg.name}</Text>
-                <Text style={styles.mutedBody}>{pkg.desc}</Text>
+                <View style={styles.pkgCardBody}>
+                  <View style={styles.pkgTopRow}>
+                    <Text style={styles.pkgIndex}>{pkg.index}</Text>
+                  </View>
 
-                <View style={styles.pkgFeatures}>
-                  {pkg.features.map((feat, idx) => (
-                    <View key={idx} style={styles.pkgFeatureRow}>
-                      <Check size={14} color={COLORS.sage} style={{ marginTop: 2 }} />
-                      <Text style={styles.pkgFeatureText}>{feat}</Text>
-                    </View>
-                  ))}
+                  <Text style={styles.pkgName}>{pkg.name}</Text>
+                  <Text style={styles.mutedBody}>{pkg.desc}</Text>
+
+                  <View style={styles.pkgFeatures}>
+                    {pkg.features.map((feat, idx) => (
+                      <View key={idx} style={styles.pkgFeatureRow}>
+                        <Check size={14} color={COLORS.sage} style={{ marginTop: 2 }} />
+                        <Text style={styles.pkgFeatureText}>{feat}</Text>
+                      </View>
+                    ))}
+                  </View>
+
+                  <TouchableOpacity
+                    style={isRec ? styles.pkgCtaPrimary : styles.pkgCtaSecondary}
+                    onPress={() => onSelectPackage(pkg.freq)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={isRec ? styles.primaryInkBtnText : styles.secondaryLineBtnText}>
+                      {pkg.cta}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-
-                <TouchableOpacity
-                  style={isRec ? styles.primaryInkBtn : styles.secondaryLineBtn}
-                  onPress={() => onSelectPackage(pkg.freq)}
-                  activeOpacity={0.85}
-                >
-                  <Text style={isRec ? styles.primaryInkBtnText : styles.secondaryLineBtnText}>
-                    {pkg.cta}
-                  </Text>
-                </TouchableOpacity>
               </View>
             );
           })}
         </View>
       </View>
 
-      {/* 6. 06 FAQ ACCORDION */}
+      {/* 5. 04 FAQ ACCORDION */}
       <View
         style={styles.sectionBlock}
         onLayout={(e) => {
@@ -775,7 +852,7 @@ export default function ExploreScreen({
         }}
       >
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionNum}>{dict.faq.num}</Text>
+          <Text style={styles.sectionNum}>04</Text>
           <Text style={styles.sectionTitle}>
             {dict.faq.title} <Text style={styles.sectionTitleEm}>{dict.faq.titleEm}</Text>
           </Text>
@@ -1251,33 +1328,62 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
 
-  manifestoStack: { gap: 10 },
+  threeColRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 14,
+  },
+  threeColItem: {
+    width: '31.6%',
+  },
+
+  manifestoStack: { gap: 12 },
   manifestoCard: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.line,
-    borderRadius: RADII.tile,
-    padding: 14,
-    flexDirection: 'row',
-    gap: 12,
+    borderRadius: RADII.card,
+    overflow: 'hidden',
     ...SHADOWS.soft,
   },
-  manifestoNum: {
-    fontFamily: FONTS.mono,
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.gold,
-    paddingTop: 3,
+  manifestoMediaWrap: {
+    width: '100%',
+    height: 136,
+    position: 'relative',
+    backgroundColor: '#141210',
   },
-  manifestoTextCol: { flex: 1, gap: 4 },
+  manifestoImg: { width: '100%', height: '100%' },
+  manifestoNumPill: {
+    position: 'absolute',
+    left: 10,
+    bottom: 10,
+    backgroundColor: 'rgba(12, 10, 9, 0.76)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.52)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: RADII.pill,
+  },
+  manifestoNumText: {
+    fontFamily: FONTS.mono,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+    color: '#fde68a',
+  },
+  manifestoBody: {
+    padding: 15,
+    gap: 6,
+  },
   manifestoTitle: {
     fontFamily: FONTS.display,
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '700',
     color: COLORS.ink,
   },
   manifestoFoot: {
-    marginTop: 10,
+    marginTop: 12,
     fontFamily: FONTS.display,
     fontStyle: 'italic',
     fontSize: 15,
@@ -1324,7 +1430,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.ink,
   },
-  svcBody: { padding: 14, gap: 8 },
+  svcBody: { padding: 14, gap: 8, flex: 1 },
   svcTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   svcIndex: { fontFamily: FONTS.mono, fontSize: 11, fontWeight: '700', color: COLORS.gold },
   svcTitle: {
@@ -1351,8 +1457,8 @@ const styles = StyleSheet.create({
     color: COLORS.ink2,
   },
   svcActionBtn: {
-    marginTop: 4,
-    height: 40,
+    marginTop: 'auto',
+    height: 42,
     borderRadius: RADII.btn,
     borderWidth: 1,
     borderColor: COLORS.goldLine,
@@ -1370,20 +1476,38 @@ const styles = StyleSheet.create({
     color: COLORS.gold2,
   },
 
-  packagesStack: { gap: 12 },
+  packagesStack: { gap: 14 },
   pkgCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADII.card,
     borderWidth: 1,
     borderColor: COLORS.line,
-    padding: 16,
-    gap: 10,
+    overflow: 'hidden',
     ...SHADOWS.soft,
   },
   pkgCardRec: {
     borderColor: COLORS.gold,
     borderWidth: 1.6,
     backgroundColor: '#fffdf9',
+  },
+  pkgMediaWrap: {
+    width: '100%',
+    height: 132,
+    position: 'relative',
+    backgroundColor: '#141210',
+  },
+  pkgMediaImg: { width: '100%', height: '100%' },
+  pkgMediaBadges: {
+    position: 'absolute',
+    right: 10,
+    top: 10,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  pkgCardBody: {
+    padding: 16,
+    gap: 10,
+    flex: 1,
   },
   pkgTopRow: {
     flexDirection: 'row',
@@ -1401,7 +1525,7 @@ const styles = StyleSheet.create({
   recBadge: {
     backgroundColor: COLORS.ink,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: RADII.btn,
   },
   recBadgeText: {
@@ -1412,11 +1536,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   discBadge: {
-    backgroundColor: COLORS.sageSoft,
+    backgroundColor: 'rgba(247, 244, 238, 0.94)',
     borderWidth: 1,
     borderColor: COLORS.sageLine,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: RADII.btn,
   },
   discBadgeText: {
@@ -1431,7 +1555,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.ink,
   },
-  pkgFeatures: { gap: 7, marginVertical: 4 },
+  pkgFeatures: { gap: 7, marginVertical: 4, flex: 1 },
   pkgFeatureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   pkgFeatureText: {
     flex: 1,
@@ -1440,18 +1564,41 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: COLORS.ink,
   },
+  pkgCtaPrimary: {
+    width: '100%',
+    height: 46,
+    minHeight: 46,
+    marginTop: 6,
+    borderRadius: RADII.btn,
+    backgroundColor: COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  pkgCtaSecondary: {
+    width: '100%',
+    height: 46,
+    minHeight: 46,
+    marginTop: 6,
+    borderRadius: RADII.btn,
+    borderWidth: 1,
+    borderColor: COLORS.line2,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
 
   countryCardsStack: {
-    gap: 9,
-    marginBottom: 14,
+    gap: 10,
+    marginBottom: 16,
   },
   countryCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADII.tile,
+    borderRadius: RADII.card,
     borderWidth: 1,
     borderColor: COLORS.line2,
-    padding: 13,
-    gap: 5,
+    overflow: 'hidden',
     ...SHADOWS.soft,
   },
   countryCardActive: {
@@ -1463,7 +1610,30 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgAlt,
     borderStyle: 'dashed',
     borderColor: COLORS.line,
-    opacity: 0.62,
+    opacity: 0.72,
+  },
+  countryMediaWrap: {
+    width: '100%',
+    height: 104,
+    position: 'relative',
+    backgroundColor: '#141210',
+  },
+  countryBgImg: { width: '100%', height: '100%' },
+  countryFlagWrap: {
+    position: 'absolute',
+    left: 12,
+    bottom: 10,
+    width: 34,
+    height: 22,
+    borderRadius: 4,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.75)',
+  },
+  countryFlagImg: { width: '100%', height: '100%' },
+  countryCardBody: {
+    padding: 13,
+    gap: 5,
   },
   countryCardTop: {
     flexDirection: 'row',

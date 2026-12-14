@@ -398,6 +398,20 @@ export const EXTRAS = [
       de: '+1 Express-Fachkraft',
     },
   },
+  {
+    id: 'avize_aydinlatma',
+    scope: 'personal',
+    icon: '💡',
+    price: { TRY: 350, PLN: 49 },
+    oldPrice: { TRY: 500, PLN: 69 },
+    durationMin: 30,
+    label: {
+      tr: 'Avize & Aydınlatma Kristal Bakımı',
+      en: 'Chandelier & Lighting Care',
+      pl: 'Czyszczenie Żyrandoli i Lamp',
+      de: 'Kronleuchter- & Lampenpflege',
+    },
+  },
 
   // --- KURUMSAL EKSTRA HİZMETLER ---
   {

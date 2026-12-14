@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Platform,
+  Image,
   View,
   Text,
   TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -103,6 +105,8 @@ export default function CalculatorScreen({
   onOpenLegal,
   onShowToast,
 }) {
+  const { width: winW } = useWindowDimensions();
+  const isWide = (winW || 390) >= 820;
   const scrollRef = useRef(null);
   const stepY = useRef({});
   const [activeStepTab, setActiveStepTab] = useState(1);
@@ -196,6 +200,8 @@ export default function CalculatorScreen({
     const patch = { customerType: nextType, extras: filteredExtras };
     if (nextType === 'corporate' && booking.service === 'standart') {
       patch.service = 'kurumsal';
+    } else if (nextType === 'personal' && booking.service === 'kurumsal') {
+      patch.service = 'standart';
     }
     onUpdateBooking(patch);
   };
@@ -527,33 +533,45 @@ export default function CalculatorScreen({
                 </View>
               </View>
 
-              {/* 6 Service Tiles (2-Column Grid) */}
+              {/* 6 Service Tiles (with archived visual banners — 3-col desktop / 2-col mobile) */}
               <View style={styles.twoColGrid}>
                 {Object.values(SERVICES).map((svc) => {
                   const selected = booking.service === svc.id;
                   const copy = dict.services.items[svc.id];
+                  const thumb = MEDIA[`svc_${svc.id}`] || MEDIA.svc_standart;
                   return (
                     <TouchableOpacity
                       key={svc.id}
-                      style={[styles.serviceTile, selected && styles.serviceTileActive]}
+                      style={[
+                        styles.serviceTile,
+                        isWide && styles.serviceTileWide,
+                        selected && styles.serviceTileActive,
+                      ]}
                       onPress={() => onUpdateBooking({ service: svc.id })}
                       activeOpacity={0.82}
                     >
-                      <View style={styles.serviceTileTop}>
-                        <Text style={styles.serviceTileIdx}>{svc.index}</Text>
-                        <Text style={styles.serviceTilePrice}>
+                      <View style={styles.serviceThumbWrap}>
+                        <Image source={thumb} style={styles.serviceThumbImg} resizeMode="cover" />
+                        <LinearGradient
+                          colors={['rgba(7, 11, 20, 0.12)', 'rgba(7, 11, 20, 0.72)']}
+                          style={StyleSheet.absoluteFill}
+                        />
+                        <Text style={styles.serviceThumbIdx}>{svc.index}</Text>
+                        <Text style={styles.serviceThumbPrice}>
                           {formatMoney(svc.base[currency], currency)}
                         </Text>
                       </View>
-                      <Text
-                        style={[
-                          styles.serviceTileTitle,
-                          selected && { color: COLORS.calcGoldLight },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {copy.title}
-                      </Text>
+                      <View style={styles.serviceTileBody}>
+                        <Text
+                          style={[
+                            styles.serviceTileTitle,
+                            selected && { color: COLORS.calcGoldLight },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {copy.title}
+                        </Text>
+                      </View>
                     </TouchableOpacity>
                   );
                 })}
@@ -763,7 +781,11 @@ export default function CalculatorScreen({
                   return (
                     <TouchableOpacity
                       key={ex.id}
-                      style={[styles.extraCard, selected && styles.extraCardActive]}
+                      style={[
+                        styles.extraCard,
+                        isWide && styles.extraCardWide,
+                        selected && styles.extraCardActive,
+                      ]}
                       onPress={() => toggleExtra(ex.id)}
                       activeOpacity={0.84}
                     >
@@ -1270,7 +1292,7 @@ export default function CalculatorScreen({
 
 const styles = StyleSheet.create({
   gradient: { flex: 1 },
-  content: { padding: 14, paddingBottom: 112, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  content: { padding: 14, paddingBottom: 112, gap: 14, width: '100%', maxWidth: 1080, alignSelf: 'center' },
 
   heroHead: { alignItems: 'center', paddingTop: 4, gap: 10 },
   topPillsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -1446,20 +1468,57 @@ const styles = StyleSheet.create({
   },
   serviceTile: {
     width: '48.5%',
-    backgroundColor: COLORS.calcTile,
+    backgroundColor: 'rgba(11, 18, 34, 0.86)',
     borderWidth: 1,
     borderColor: COLORS.calcBorderSubtle,
     borderRadius: RADII.tile,
-    padding: 11,
-    gap: 6,
+    overflow: 'hidden',
+  },
+  serviceTileWide: {
+    width: '31.8%',
   },
   serviceTileActive: {
     borderColor: COLORS.calcGold,
-    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    borderWidth: 1.6,
+    backgroundColor: 'rgba(251, 191, 36, 0.16)',
   },
-  serviceTileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  serviceTileIdx: { fontFamily: FONTS.mono, fontSize: 10, color: COLORS.calcDim },
-  serviceTilePrice: { fontFamily: FONTS.mono, fontSize: 11, fontWeight: '700', color: COLORS.calcGold },
+  serviceThumbWrap: {
+    width: '100%',
+    height: 76,
+    position: 'relative',
+    backgroundColor: '#070b14',
+  },
+  serviceThumbImg: { width: '100%', height: '100%' },
+  serviceThumbIdx: {
+    position: 'absolute',
+    left: 8,
+    top: 7,
+    fontFamily: FONTS.mono,
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.88)',
+    backgroundColor: 'rgba(7, 11, 20, 0.68)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  serviceThumbPrice: {
+    position: 'absolute',
+    right: 8,
+    bottom: 7,
+    fontFamily: FONTS.mono,
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: COLORS.calcGold,
+    backgroundColor: 'rgba(7, 11, 20, 0.78)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  serviceTileBody: {
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
   serviceTileTitle: { fontFamily: FONTS.body, fontSize: 13, fontWeight: '700', color: COLORS.calcInk, lineHeight: 17 },
 
   darkLabel: {
@@ -1592,17 +1651,20 @@ const styles = StyleSheet.create({
   extraCard: {
     width: '48.2%',
     position: 'relative',
-    backgroundColor: 'rgba(11, 18, 34, 0.72)',
+    backgroundColor: 'rgba(11, 18, 34, 0.74)',
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.25)',
     borderRadius: 15,
     paddingHorizontal: 10,
-    paddingTop: 15,
+    paddingTop: 14,
     paddingBottom: 12,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: 8,
-    minHeight: 156,
+    minHeight: 142,
+  },
+  extraCardWide: {
+    width: '23.6%',
   },
   extraCardActive: {
     borderColor: COLORS.calcGold,
@@ -1759,15 +1821,15 @@ const styles = StyleSheet.create({
   dateChipTextActive: { color: COLORS.calcGoldLight },
 
   darkInput: {
-    height: 44,
+    height: 46,
     borderRadius: RADII.btn,
     borderWidth: 1,
-    borderColor: COLORS.calcBorderSubtle,
-    backgroundColor: 'rgba(7, 11, 20, 0.85)',
+    borderColor: 'rgba(251, 191, 36, 0.34)',
+    backgroundColor: 'rgba(7, 11, 20, 0.94)',
     paddingHorizontal: 12,
     fontFamily: FONTS.body,
     fontSize: 14,
-    color: COLORS.calcInk,
+    color: '#ffffff',
   },
   slotsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   slotPill: {
@@ -1784,7 +1846,7 @@ const styles = StyleSheet.create({
   slotPillFull: { opacity: 0.42 },
   slotTime: { fontFamily: FONTS.mono, fontSize: 12.5, fontWeight: '700', color: COLORS.calcInk },
   slotTimeActive: { color: COLORS.calcBg },
-  slotCap: { fontFamily: FONTS.mono, fontSize: 9, color: COLORS.calcSage },
+  slotCap: { fontFamily: FONTS.mono, fontSize: 9.5, fontWeight: '700', color: COLORS.calcSage },
 
   corpGroup: { gap: 8, paddingVertical: 6 },
   twoColInputs: { flexDirection: 'row', gap: 8 },
@@ -1853,15 +1915,17 @@ const styles = StyleSheet.create({
   promoMsg: { fontFamily: FONTS.mono, fontSize: 11, fontWeight: '700' },
 
   breakdown: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.2)',
-    paddingVertical: 10,
-    gap: 7,
+    backgroundColor: 'rgba(7, 11, 20, 0.72)',
+    borderRadius: RADII.tile,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.22)',
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 8,
   },
-  breakRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  breakLbl: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.calcMuted },
-  breakVal: { fontFamily: FONTS.mono, fontSize: 13, fontWeight: '700', color: COLORS.calcInk },
+  breakRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  breakLbl: { fontFamily: FONTS.body, fontSize: 13, color: COLORS.calcMuted, flexShrink: 1 },
+  breakVal: { fontFamily: FONTS.mono, fontSize: 13.5, fontWeight: '700', color: '#ffffff', textDecorationLine: 'none' },
 
   specsGrid: { flexDirection: 'row', gap: 10 },
   specBox: {

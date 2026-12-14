@@ -9,18 +9,20 @@
   right: 0;
   z-index: 60;
   padding-top: env(safe-area-inset-top, 0px);
-  background: rgba(247, 244, 238, 0.84);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(247, 244, 238, 0.97);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
-  transition: background-color 0.3s var(--ease), border-color 0.3s var(--ease), color 0.3s var(--ease);
+  box-shadow: 0 4px 20px rgba(24, 22, 19, 0.06);
+  transition: background-color 0.3s var(--ease), border-color 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
-.rx-hdr.is-solid { background: rgba(247, 244, 238, 0.94); }
+.rx-hdr.is-solid { background: rgba(247, 244, 238, 0.99); }
 
 /* Transparent cinema-glass header while inside the full-screen hero */
 body.rx-in-hero .rx-hdr {
   background: linear-gradient(180deg, rgba(12, 10, 9, 0.56) 0%, rgba(12, 10, 9, 0.16) 100%);
   border-bottom-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
 }
 body.rx-in-hero .rx-brand__word,
 body.rx-in-hero .rx-burger { color: #ffffff; }

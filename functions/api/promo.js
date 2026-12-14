@@ -10,8 +10,20 @@ import {
 } from './_utils.js';
 import { PROMO_CODES } from '../../src/js/data/pricing.js';
 
+function normalizePromoCode(raw) {
+  return sanitizeString(raw || '', 40)
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I')
+    .replace(/ş/gi, 'S')
+    .replace(/ğ/gi, 'G')
+    .replace(/ü/gi, 'U')
+    .replace(/ö/gi, 'O')
+    .replace(/ç/gi, 'C')
+    .toUpperCase();
+}
+
 function evaluatePromo(rawCode, rawCurrency, rawSubtotal) {
-  const code = sanitizeString(rawCode || '', 40).toUpperCase();
+  const code = normalizePromoCode(rawCode);
   const cur = String(rawCurrency || 'TRY').toUpperCase() === 'PLN' ? 'PLN' : 'TRY';
   const subtotal = validateSafeNumber(rawSubtotal, 0, 500000, 0);
 
