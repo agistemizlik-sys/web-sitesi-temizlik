@@ -33,6 +33,7 @@ export const TRANSLATIONS = {
       prevBtn: 'ÖNCEKİ',
       finishBtn: 'HİZMETLERE GEÇ',
       hint: 'ODALARI GEZMEK İÇİN TIKLAYIN · YA DA AŞAĞI KAYDIRIN',
+      scrollCue: 'VİDEOYU İLERLETMEK İÇİN AŞAĞI KAYDIRIN',
       stops: {
         foyer: {
           label: 'Antre',
@@ -535,6 +536,7 @@ export const TRANSLATIONS = {
       prevBtn: 'PREVIOUS',
       finishBtn: 'VIEW SERVICES',
       hint: 'CLICK TO TOUR THE RESIDENCE · OR SCROLL DOWN',
+      scrollCue: 'SCROLL DOWN TO EXPLORE THE FILM',
       stops: {
         foyer: {
           label: 'Foyer',
@@ -989,6 +991,7 @@ export const TRANSLATIONS = {
       prevBtn: 'POPRZEDNI',
       finishBtn: 'ZOBACZ USŁUGI',
       hint: 'KLIKNIJ, ABY ZWIEDZAĆ POKOJE · LUB PRZEWIŃ W DÓŁ',
+      scrollCue: 'PRZEWIŃ W DÓŁ, ABY ODKRYĆ FILM',
       stops: {
         foyer: {
           label: 'Hol',
@@ -1390,6 +1393,7 @@ export const TRANSLATIONS = {
       prevBtn: 'ZURÜCK',
       finishBtn: 'ZU DEN LEISTUNGEN',
       hint: 'ZUM RUNDGANG KLICKEN · ODER NACH UNTEN SCROLLEN',
+      scrollCue: 'NACH UNTEN SCROLLEN FÜR DEN FILM',
       stops: {
         foyer: { label: 'Entree', title: 'Ein Klick.', titleEm: 'Makellose Ruhe.', desc: 'Marmor und Naturstein werden pH-neutral gepflegt — spürbare Frische ab dem ersten Schritt.' },
         living: { label: 'Wohnbereich', title: 'Stille Hygiene', titleEm: 'bis ins Detail.', desc: 'HEPA-14-Absaugung entfernt Feinstaub, während Glasflächen und Polster streifenfrei glänzen.' },

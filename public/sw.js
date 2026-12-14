@@ -1,11 +1,11 @@
-const CACHE_NAME = 'relaxax-pwa-v5.0.0';
+const CACHE_NAME = 'relaxax-pwa-v5.1.0';
 const PRECACHE_ASSETS = [
   '/offline.html',
   '/favicon.svg',
   '/favicon-96.png',
   '/images/logo-192.png',
   '/images/logo-512.png',
-  '/videos/hero_walkthrough_poster.webp',
+  '/videos/hero_scroll_poster.webp',
 ];
 
 self.addEventListener('install', (event) => {

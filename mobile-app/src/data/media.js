@@ -1,5 +1,6 @@
 export const MEDIA = {
-  heroPoster: require('../../assets/media/hero_walkthrough_poster.webp'),
+  heroScrollPoster: require('../../assets/media/hero_scroll_poster.webp'),
+  heroScrollVideo: require('../../assets/media/hero_scroll.mp4'),
   roomFoyer: require('../../assets/media/f_001.webp'),
   roomLiving: require('../../assets/media/f_040.webp'),
   roomGallery: require('../../assets/media/f_080.webp'),

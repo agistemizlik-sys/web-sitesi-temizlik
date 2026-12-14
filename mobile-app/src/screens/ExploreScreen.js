@@ -10,8 +10,6 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   ArrowUpRight,
@@ -28,15 +26,8 @@ import {
 import { COLORS, FONTS, RADII, SHADOWS } from '../theme';
 import { MEDIA } from '../data/media';
 import { SERVICES, formatMoney } from '../data/pricing';
-import { COUNTRIES, CITIES, COMPANY, WALKTHROUGH_STOPS, formatCityEta, buildWhatsAppUrl } from '../data/cities';
+import { COUNTRIES, CITIES, COMPANY, formatCityEta, buildWhatsAppUrl } from '../data/cities';
 import { copyToClipboard, openExternalUrl } from '../utils/api';
-
-const HERO_IMAGES = {
-  foyer: MEDIA.roomFoyer,
-  living: MEDIA.roomLiving,
-  gallery: MEDIA.roomGallery,
-  terrace: MEDIA.roomTerrace,
-};
 
 export default function ExploreScreen({
   lang,
@@ -55,8 +46,9 @@ export default function ExploreScreen({
   onShowToast,
 }) {
   const scrollRef = useRef(null);
+  const heroVideoRef = useRef(null);
   const sectionY = useRef({});
-  const [heroIdx, setHeroIdx] = useState(0);
+  const [heroScrollPct, setHeroScrollPct] = useState(0);
   const [countryTab, setCountryTab] = useState(lang === 'pl' ? 'PL' : 'TR');
   const [openFaq, setOpenFaq] = useState(0);
   const [copiedKey, setCopiedKey] = useState(null);
@@ -78,20 +70,22 @@ export default function ExploreScreen({
     onClearScrollTarget?.();
   }, [scrollTarget, onClearScrollTarget]);
 
-  const stop = WALKTHROUGH_STOPS[heroIdx] || WALKTHROUGH_STOPS[0];
-  const stopCopy = dict.hero.stops[stop.key] || dict.hero.stops.foyer;
-
-  const handleNextStop = () => {
-    if (heroIdx < WALKTHROUGH_STOPS.length - 1) {
-      setHeroIdx((i) => i + 1);
-    } else {
-      const y = sectionY.current.services ?? 520;
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  const handleScroll = (e) => {
+    const y = e?.nativeEvent?.contentOffset?.y || 0;
+    const p = Math.max(0, Math.min(1, y / 340));
+    const rounded = Math.round(p * 100);
+    if (rounded !== heroScrollPct) setHeroScrollPct(rounded);
+    const vid = heroVideoRef.current;
+    if (vid && Number.isFinite(vid.duration) && vid.duration > 0) {
+      const target = Math.min(Math.max(0, p * vid.duration), Math.max(0, vid.duration - 0.03));
+      if (Math.abs((vid.currentTime || 0) - target) > 0.015) {
+        try {
+          vid.currentTime = target;
+        } catch {
+          // Safe ignore
+        }
+      }
     }
-  };
-
-  const handlePrevStop = () => {
-    setHeroIdx((i) => (i > 0 ? i - 1 : WALKTHROUGH_STOPS.length - 1));
   };
 
   const handleCopy = async (key, text) => {
@@ -109,93 +103,91 @@ export default function ExploreScreen({
       style={styles.screen}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
     >
-      {/* 1. CLICK-TO-ADVANCE VILLA TOUR HERO */}
+      {/* 1. SCROLL-LINKED ARCHITECTURAL HERO VIDEO + MONUMENTAL RELAXAX WORDMARK */}
       <View style={styles.heroCard}>
-        <TouchableOpacity
-          activeOpacity={0.94}
-          onPress={handleNextStop}
-          style={styles.heroImageWrap}
-          accessibilityRole="button"
-          accessibilityLabel={dict.hero.nextBtn}
-        >
+        <View style={styles.heroImageWrap}>
           <Image
-            source={HERO_IMAGES[stop.key] || MEDIA.heroPoster}
+            source={MEDIA.heroScrollPoster}
             style={styles.heroImage}
             resizeMode="cover"
           />
+          {Platform.OS === 'web'
+            ? React.createElement('video', {
+                ref: heroVideoRef,
+                src:
+                  typeof MEDIA.heroScrollVideo === 'string'
+                    ? MEDIA.heroScrollVideo
+                    : MEDIA.heroScrollVideo?.uri || MEDIA.heroScrollVideo?.default || '',
+                poster:
+                  typeof MEDIA.heroScrollPoster === 'string'
+                    ? MEDIA.heroScrollPoster
+                    : MEDIA.heroScrollPoster?.uri || MEDIA.heroScrollPoster?.default || '',
+                muted: true,
+                playsInline: true,
+                preload: 'auto',
+                style: {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  pointerEvents: 'none',
+                },
+              })
+            : null}
+
           <LinearGradient
-            colors={['rgba(24,22,19,0.42)', 'rgba(24,22,19,0.08)', 'rgba(24,22,19,0.78)']}
-            locations={[0, 0.42, 1]}
+            colors={[
+              'rgba(12, 10, 9, 0.56)',
+              'rgba(12, 10, 9, 0.24)',
+              'rgba(12, 10, 9, 0.34)',
+              'rgba(12, 10, 9, 0.80)',
+            ]}
+            locations={[0, 0.35, 0.68, 1]}
             style={styles.heroOverlay}
           >
             <View style={styles.heroTopBar}>
               <View style={styles.frostedBadge}>
-                <Text style={styles.frostedBadgeText}>{dict.hero.frameTag}</Text>
+                <Text style={styles.frostedBadgeText} numberOfLines={1}>
+                  {dict.hero.eyebrow}
+                </Text>
               </View>
               <View style={styles.frostedStep}>
                 <Text style={styles.frostedStepText}>
-                  {stop.index} / 04 · {String(stopCopy.label || '').toUpperCase()}
+                  {String(heroScrollPct).padStart(2, '0')}%
                 </Text>
               </View>
             </View>
 
-            <View style={styles.heroBottomCopy}>
-              <Text style={styles.heroEyebrow}>{dict.hero.eyebrow}</Text>
-              <Text style={styles.heroTitle}>
-                {stopCopy.title}{' '}
-                <Text style={styles.heroTitleEm}>{stopCopy.titleEm}</Text>
+            <View style={styles.heroCenterBrand}>
+              <Text style={styles.heroWordmark}>RELAXAX</Text>
+              <Text style={styles.heroSubtitle}>
+                {dict.hero.stops.foyer.title}{' '}
+                <Text style={styles.heroTitleEm}>{dict.hero.stops.foyer.titleEm}</Text>
               </Text>
-              <Text style={styles.heroDesc}>{stopCopy.desc}</Text>
+            </View>
+
+            <View style={styles.heroScrollFooter}>
+              <View style={styles.heroScrollTrack}>
+                <View
+                  style={[
+                    styles.heroScrollFill,
+                    { width: `${Math.max(6, heroScrollPct)}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.heroScrollCue}>
+                {dict.hero.scrollCue || dict.hero.hint}
+              </Text>
             </View>
           </LinearGradient>
-        </TouchableOpacity>
+        </View>
 
-        {/* Room Dots & Tour Controls */}
         <View style={styles.heroControlsPanel}>
-          <View style={styles.roomTabsRow}>
-            {WALKTHROUGH_STOPS.map((st, idx) => {
-              const active = idx === heroIdx;
-              const lbl = dict.hero.stops[st.key]?.label || st.index;
-              return (
-                <TouchableOpacity
-                  key={st.key}
-                  style={[styles.roomTabPill, active && styles.roomTabPillActive]}
-                  onPress={() => setHeroIdx(idx)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.roomTabNum, active && styles.roomTabNumActive]}>
-                    {st.index}
-                  </Text>
-                  <Text
-                    style={[styles.roomTabLbl, active && styles.roomTabLblActive]}
-                    numberOfLines={1}
-                  >
-                    {lbl}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <View style={styles.heroNavRow}>
-            <TouchableOpacity style={styles.tourStepBtn} onPress={handlePrevStop} activeOpacity={0.8}>
-              <ChevronLeft size={14} color={COLORS.ink} />
-              <Text style={styles.tourStepBtnText}>{dict.hero.prevBtn}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.tourStepBtn, styles.tourStepBtnGold]}
-              onPress={handleNextStop}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.tourStepBtnText, { color: COLORS.gold2 }]}>
-                {heroIdx < WALKTHROUGH_STOPS.length - 1 ? dict.hero.nextBtn : dict.hero.finishBtn}
-              </Text>
-              <ChevronRight size={14} color={COLORS.gold2} />
-            </TouchableOpacity>
-          </View>
-
           <View style={styles.heroCtaRow}>
             <TouchableOpacity
               style={styles.primaryInkBtn}
@@ -715,9 +707,9 @@ const styles = StyleSheet.create({
   },
   heroImageWrap: {
     width: '100%',
-    height: 350,
+    height: 410,
     position: 'relative',
-    backgroundColor: COLORS.bgAlt,
+    backgroundColor: '#0d0c0b',
   },
   heroImage: {
     width: '100%',
@@ -726,7 +718,7 @@ const styles = StyleSheet.create({
   heroOverlay: {
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'space-between',
-    padding: 14,
+    padding: 15,
   },
   heroTopBar: {
     flexDirection: 'row',
@@ -735,17 +727,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   frostedBadge: {
-    backgroundColor: 'rgba(247, 244, 238, 0.88)',
+    flexShrink: 1,
+    backgroundColor: 'rgba(12, 10, 9, 0.56)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: RADII.btn,
   },
   frostedBadgeText: {
     fontFamily: FONTS.mono,
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '700',
     letterSpacing: 1,
-    color: COLORS.ink,
+    color: '#f7f4ee',
   },
   frostedStep: {
     backgroundColor: 'rgba(24, 22, 19, 0.72)',
@@ -762,99 +757,58 @@ const styles = StyleSheet.create({
     color: '#fef3c7',
     letterSpacing: 0.7,
   },
-  heroBottomCopy: {
-    gap: 6,
+  heroCenterBrand: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
-  heroEyebrow: {
-    fontFamily: FONTS.mono,
-    fontSize: 9.5,
-    letterSpacing: 1.5,
-    color: '#fde68a',
-    fontWeight: '700',
-  },
-  heroTitle: {
+  heroWordmark: {
     fontFamily: FONTS.display,
-    fontSize: 30,
-    lineHeight: 35,
+    fontSize: 44,
+    lineHeight: 48,
     fontWeight: '700',
+    letterSpacing: 7,
     color: '#ffffff',
+    textAlign: 'center',
+  },
+  heroSubtitle: {
+    fontFamily: FONTS.display,
+    fontSize: 17,
+    lineHeight: 22,
+    color: 'rgba(247, 244, 238, 0.94)',
+    textAlign: 'center',
   },
   heroTitleEm: {
     fontStyle: 'italic',
     color: '#fde68a',
   },
-  heroDesc: {
-    fontFamily: FONTS.body,
-    fontSize: 13.5,
-    lineHeight: 19,
-    color: 'rgba(255,255,255,0.9)',
+  heroScrollFooter: {
+    alignItems: 'center',
+    gap: 7,
+  },
+  heroScrollTrack: {
+    width: '62%',
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    overflow: 'hidden',
+  },
+  heroScrollFill: {
+    height: '100%',
+    backgroundColor: '#fbbf24',
+  },
+  heroScrollCue: {
+    fontFamily: FONTS.mono,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    color: 'rgba(247, 244, 238, 0.85)',
+    textAlign: 'center',
   },
 
   heroControlsPanel: {
     padding: 14,
     backgroundColor: COLORS.surface,
     gap: 10,
-  },
-  roomTabsRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  roomTabPill: {
-    flex: 1,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    borderRadius: RADII.btn,
-    paddingVertical: 7,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-  },
-  roomTabPillActive: {
-    backgroundColor: COLORS.goldSoft,
-    borderColor: COLORS.gold,
-  },
-  roomTabNum: {
-    fontFamily: FONTS.mono,
-    fontSize: 9.5,
-    color: COLORS.ink3,
-    fontWeight: '700',
-  },
-  roomTabNumActive: { color: COLORS.gold2 },
-  roomTabLbl: {
-    fontFamily: FONTS.body,
-    fontSize: 11,
-    color: COLORS.ink2,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  roomTabLblActive: { color: COLORS.ink, fontWeight: '700' },
-
-  heroNavRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  tourStepBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: RADII.btn,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-    backgroundColor: COLORS.bg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  tourStepBtnGold: {
-    borderColor: COLORS.goldLine,
-    backgroundColor: COLORS.goldSoft,
-  },
-  tourStepBtnText: {
-    fontFamily: FONTS.mono,
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    color: COLORS.ink,
   },
   heroCtaRow: {
     flexDirection: 'row',

@@ -45,7 +45,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
   <!-- LCP Poster Preload -->
-  <link rel="preload" as="image" href="/videos/hero_walkthrough_poster.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="/videos/hero_scroll_poster.webp" fetchpriority="high" />
 
   <!-- Editorial Typography (Single clean request) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -214,80 +214,51 @@
 
   <main id="main-content">
     <!-- ==================================================================== -->
-    <!-- HERO: CLICK-TO-ADVANCE LUXURY VILLA WALKTHROUGH (Zero Scroll Trap!)  -->
+    <!-- HERO: SCROLL-LINKED ARCHITECTURAL VIDEO + MONUMENTAL RELAXAX TITLE   -->
     <!-- ==================================================================== -->
-    <section class="rx-hero" id="ev-turu" aria-label="İnteraktif Ev Turu">
-      <div class="rx-hero__media" id="walkthroughStage">
-        <video
-          id="walkthroughVideo"
-          class="rx-hero__video"
-          poster="/videos/hero_walkthrough_poster.webp"
-          playsinline
-          muted
-          preload="metadata"
-          aria-hidden="true"
-        ></video>
-        <div class="rx-hero__scrim" aria-hidden="true"></div>
-      </div>
-
-      <div class="rx-hero__meta">
-        <span class="rx-mono" data-t="hero.frameTag">EV TURU · VİLLA PROTOKOLÜ</span>
-        <span class="rx-mono rx-tabular" id="heroStepCounter">ODA 01 / 04</span>
-      </div>
-
-      <div class="rx-hero__body">
-        <div class="rx-hero__copy">
-          <p class="rx-eyebrow" data-t="hero.eyebrow">HEPA-14 · 140°C BUHAR · 48 NOKTA PROTOKOLÜ</p>
-          <h1 class="rx-hero__title" id="heroTitle">
-            <span id="heroTitleMain">Tek dokunuş.</span>
-            <em id="heroTitleEm">Kusursuz ferahlık.</em>
-          </h1>
-          <p class="rx-hero__desc" id="heroDesc">
-            Mermer ve doğal taş yüzeyler pH-nötr solüsyonlarla parlatılır, evinize adım attığınız ilk saniyeden itibaren taze bir atmosfer karşılar.
-          </p>
-
-          <!-- Click-to-Advance Room Navigation Bar -->
-          <div class="rx-tour-controls" role="region" aria-label="Oda turu kontrolleri">
-            <div class="rx-tour-pills" id="tourPills" role="tablist" aria-label="Villa odaları">
-              <button type="button" class="rx-tour-pill is-active" role="tab" aria-selected="true" data-stop="0">
-                <span class="rx-tour-pill__num">01</span>
-                <span class="rx-tour-pill__lbl" data-t="hero.stops.foyer.label">Antre</span>
-              </button>
-              <button type="button" class="rx-tour-pill" role="tab" aria-selected="false" data-stop="1">
-                <span class="rx-tour-pill__num">02</span>
-                <span class="rx-tour-pill__lbl" data-t="hero.stops.living.label">Salon</span>
-              </button>
-              <button type="button" class="rx-tour-pill" role="tab" aria-selected="false" data-stop="2">
-                <span class="rx-tour-pill__num">03</span>
-                <span class="rx-tour-pill__lbl" data-t="hero.stops.gallery.label">Galeri</span>
-              </button>
-              <button type="button" class="rx-tour-pill" role="tab" aria-selected="false" data-stop="3">
-                <span class="rx-tour-pill__num">04</span>
-                <span class="rx-tour-pill__lbl" data-t="hero.stops.terrace.label">Teslim</span>
-              </button>
-            </div>
-
-            <div class="rx-tour-arrows">
-              <button type="button" class="rx-btn rx-btn--line rx-btn--sm" id="tourPrevBtn" disabled>
-                <span aria-hidden="true">←</span>
-                <span data-t="hero.prevBtn">ÖNCEKİ</span>
-              </button>
-              <button type="button" class="rx-btn rx-btn--gold rx-btn--sm" id="tourNextBtn">
-                <span id="tourNextLabel" data-t="hero.nextBtn">SONRAKİ ODA</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="rx-hero__ctas">
-            <a href="#hesapla" class="rx-btn rx-btn--solid" data-t="hero.ctaPrimary">FİYAT HESAPLA</a>
-            <a href="#hizmetler" class="rx-btn rx-btn--text" data-t="hero.ctaSecondary">HİZMETLERİ KEŞFET</a>
-          </div>
+    <section class="rx-hero" id="ev-turu" aria-label="RELAXAX Ana Giriş">
+      <div class="rx-hero__sticky">
+        <div class="rx-hero__media" id="walkthroughStage">
+          <video
+            id="walkthroughVideo"
+            class="rx-hero__video"
+            src="/videos/hero_scroll.mp4"
+            poster="/videos/hero_scroll_poster.webp"
+            playsinline
+            muted
+            preload="auto"
+            aria-hidden="true"
+          ></video>
+          <div class="rx-hero__scrim" aria-hidden="true"></div>
         </div>
 
-        <div class="rx-hero__cue">
-          <span class="rx-hero__cue-line" aria-hidden="true"></span>
-          <span class="rx-mono" data-t="hero.hint">ODALARI GEZMEK İÇİN TIKLAYIN · YA DA AŞAĞI KAYDIRIN</span>
+        <div class="rx-hero__meta">
+          <span class="rx-mono" data-t="hero.eyebrow">HEPA-14 · 140°C BUHAR · 48 NOKTA PROTOKOLÜ</span>
+          <span class="rx-mono rx-tabular" id="heroScrollPct">00%</span>
+        </div>
+
+        <div class="rx-hero__center">
+          <h1 class="rx-hero__wordmark" id="heroWordmark">RELAXAX</h1>
+          <p class="rx-hero__subtitle" id="heroSubtitle">
+            <span data-t="hero.stops.foyer.title">Tek dokunuş.</span>
+            <em data-t="hero.stops.foyer.titleEm">Kusursuz ferahlık.</em>
+          </p>
+        </div>
+
+        <div class="rx-hero__bottom">
+          <div class="rx-hero__ctas">
+            <a href="#hesapla" class="rx-btn rx-btn--gold" data-t="hero.ctaPrimary">FİYAT HESAPLA</a>
+            <a href="#hizmetler" class="rx-btn rx-btn--glass" data-t="hero.ctaSecondary">HİZMETLERİ KEŞFET</a>
+          </div>
+
+          <div class="rx-hero__scroll-track" aria-hidden="true">
+            <div class="rx-hero__scroll-fill" id="heroScrollFill"></div>
+          </div>
+
+          <div class="rx-hero__cue">
+            <span class="rx-hero__cue-line" aria-hidden="true"></span>
+            <span class="rx-mono" data-t="hero.scrollCue">VİDEOYU İLERLETMEK İÇİN AŞAĞI KAYDIRIN</span>
+          </div>
         </div>
       </div>
     </section>
