@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Platform,
   Image,
@@ -461,18 +461,95 @@ export function LegalModal({ visible, lang, initialTab = 'terms', onClose }) {
   );
 }
 
-// 6. Dismissible Entry Intro Video Overlay (9:16 Portrait Cinema Card)
+// 6. Dismissible Entry Promo Ad Video Overlay (9:16 Commercial Pop-up)
 const INTRO_SOUND_COPY = {
-  tr: { unmute: 'SESİ AÇ', mute: 'SESİ KAPAT' },
-  en: { unmute: 'UNMUTE', mute: 'MUTE' },
-  pl: { unmute: 'WŁĄCZ DŹWIĘK', mute: 'WYCISZ' },
-  de: { unmute: 'TON AN', mute: 'TON AUS' },
+  tr: { unmute: 'SESİ AÇ', mute: 'SESİ KAPAT', skip: 'SİTEYE GEÇ' },
+  en: { unmute: 'UNMUTE', mute: 'MUTE', skip: 'ENTER SITE' },
+  pl: { unmute: 'WŁĄCZ DŹWIĘK', mute: 'WYCISZ', skip: 'POMIŃ' },
+  de: { unmute: 'TON AN', mute: 'TON AUS', skip: 'ÜBERSPRINGEN' },
 };
+
+function formatIntroCountdown(remainingSec) {
+  const secs = Math.max(0, Math.ceil(remainingSec));
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
 
 export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
   const [muted, setMuted] = useState(true);
+  const [needsTapPlay, setNeedsTapPlay] = useState(false);
+  const [timerLabel, setTimerLabel] = useState('0:17');
+  const [progressPct, setProgressPct] = useState(0);
   const videoRef = useRef(null);
   const soundCopy = INTRO_SOUND_COPY[lang] || INTRO_SOUND_COPY.tr;
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web') return undefined;
+    const v = videoRef.current;
+    if (!v) return undefined;
+
+    let rafId = 0;
+    let active = true;
+
+    const ensurePlay = () => {
+      if (!active || !v) return;
+      v.defaultMuted = true;
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      if (v.muted) v.setAttribute('muted', '');
+      const p = v.play?.();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (active) setNeedsTapPlay(false);
+        }).catch(() => {
+          v.muted = true;
+          v.setAttribute('muted', '');
+          if (active) setMuted(true);
+          const retry = v.play?.();
+          if (retry && typeof retry.then === 'function') {
+            retry
+              .then(() => {
+                if (active) setNeedsTapPlay(false);
+              })
+              .catch(() => {
+                if (active) setNeedsTapPlay(true);
+              });
+          }
+        });
+      }
+    };
+
+    const tick = () => {
+      if (!active || !v) return;
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 17.125;
+      const cur = v.currentTime || 0;
+      setProgressPct(Math.min(100, Math.max(0, (cur / dur) * 100)));
+      setTimerLabel(formatIntroCountdown(Math.max(0, dur - cur)));
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onPlaying = () => {
+      if (active) setNeedsTapPlay(false);
+    };
+
+    v.muted = true;
+    v.defaultMuted = true;
+    v.addEventListener('playing', onPlaying);
+    v.addEventListener('loadedmetadata', ensurePlay);
+    v.addEventListener('canplay', ensurePlay);
+    ensurePlay();
+    if (v.readyState === 0) v.load?.();
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      active = false;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      v.removeEventListener('playing', onPlaying);
+      v.removeEventListener('loadedmetadata', ensurePlay);
+      v.removeEventListener('canplay', ensurePlay);
+    };
+  }, [visible]);
 
   const handleClose = () => {
     if (videoRef.current && typeof videoRef.current.pause === 'function') {
@@ -491,10 +568,30 @@ export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
       const next = !prev;
       if (videoRef.current) {
         videoRef.current.muted = next;
+        if (!next) {
+          videoRef.current.removeAttribute?.('muted');
+        } else {
+          videoRef.current.setAttribute?.('muted', '');
+        }
         videoRef.current.play?.().catch?.(() => {});
       }
+      setNeedsTapPlay(false);
       return next;
     });
+  };
+
+  const handleFallbackPlay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = false;
+    v.removeAttribute?.('muted');
+    setMuted(false);
+    v.play?.().catch?.(() => {
+      v.muted = true;
+      setMuted(true);
+      v.play?.().catch?.(() => {});
+    });
+    setNeedsTapPlay(false);
   };
 
   if (!visible) return null;
@@ -529,6 +626,8 @@ export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
                 muted,
                 loop: true,
                 playsInline: true,
+                preload: 'auto',
+                onClick: toggleMute,
                 style: {
                   position: 'absolute',
                   top: 0,
@@ -536,13 +635,16 @@ export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
+                  cursor: 'pointer',
                 },
               })
             : null}
 
           <View style={styles.introTopBar}>
             <View style={styles.introBrandPill}>
+              <View style={styles.introLiveDot} />
               <Text style={styles.introBrandText}>RELAXAX</Text>
+              <Text style={styles.introTimerText}>{timerLabel}</Text>
             </View>
             <TouchableOpacity
               style={styles.introCloseBtn}
@@ -555,10 +657,22 @@ export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
             </TouchableOpacity>
           </View>
 
+          {Platform.OS === 'web' && needsTapPlay && (
+            <TouchableOpacity
+              style={styles.introPlayFallback}
+              onPress={handleFallbackPlay}
+              activeOpacity={0.88}
+              accessibilityRole="button"
+              accessibilityLabel="Videoyu Oynat"
+            >
+              <Text style={styles.introPlayFallbackIcon}>▶</Text>
+            </TouchableOpacity>
+          )}
+
           {Platform.OS === 'web' && (
             <View style={styles.introBottomBar}>
               <TouchableOpacity
-                style={styles.introMuteBtn}
+                style={[styles.introMuteBtn, muted && styles.introMuteBtnMuted]}
                 onPress={toggleMute}
                 activeOpacity={0.85}
               >
@@ -571,6 +685,20 @@ export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
                   {muted ? soundCopy.unmute : soundCopy.mute}
                 </Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.introSkipBtn}
+                onPress={handleClose}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.introSkipText}>{soundCopy.skip} ›</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {Platform.OS === 'web' && (
+            <View style={styles.introProgressTrack} pointerEvents="none">
+              <View style={[styles.introProgressFill, { width: `${progressPct.toFixed(2)}%` }]} />
             </View>
           )}
         </View>
@@ -1001,34 +1129,77 @@ const styles = StyleSheet.create({
     zIndex: 4,
   },
   introBrandPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: RADII.pill,
-    backgroundColor: 'rgba(7, 11, 20, 0.72)',
+    backgroundColor: 'rgba(7, 11, 20, 0.78)',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.45)',
+    borderColor: 'rgba(251, 191, 36, 0.48)',
+  },
+  introLiveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#fbbf24',
   },
   introBrandText: {
     fontFamily: FONTS.display,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
-    letterSpacing: 2.2,
+    letterSpacing: 2,
     color: '#fde68a',
   },
+  introTimerText: {
+    fontFamily: FONTS.mono,
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.88)',
+    borderLeftWidth: 1,
+    borderLeftColor: 'rgba(255, 255, 255, 0.24)',
+    paddingLeft: 7,
+  },
   introCloseBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(7, 11, 20, 0.84)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(7, 11, 20, 0.88)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
+    borderColor: 'rgba(255, 255, 255, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  introPlayFallback: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 72,
+    height: 72,
+    marginLeft: -36,
+    marginTop: -36,
+    borderRadius: 36,
+    backgroundColor: 'rgba(7, 11, 20, 0.84)',
+    borderWidth: 2,
+    borderColor: 'rgba(251, 191, 36, 0.88)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 5,
+  },
+  introPlayFallbackIcon: {
+    fontSize: 26,
+    color: '#fde68a',
+    marginLeft: 4,
   },
   introBottomBar: {
     position: 'absolute',
     left: 12,
-    bottom: 14,
+    right: 12,
+    bottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     zIndex: 4,
   },
   introMuteBtn: {
@@ -1038,9 +1209,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     height: 36,
     borderRadius: RADII.pill,
-    backgroundColor: 'rgba(7, 11, 20, 0.78)',
+    backgroundColor: 'rgba(7, 11, 20, 0.82)',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.45)',
+    borderColor: 'rgba(251, 191, 36, 0.5)',
+  },
+  introMuteBtnMuted: {
+    borderColor: 'rgba(251, 191, 36, 0.85)',
   },
   introMuteText: {
     fontFamily: FONTS.mono,
@@ -1048,5 +1222,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.8,
     color: '#ffffff',
+  },
+  introSkipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: RADII.pill,
+    backgroundColor: 'rgba(7, 11, 20, 0.74)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.34)',
+  },
+  introSkipText: {
+    fontFamily: FONTS.mono,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: 'rgba(255, 255, 255, 0.94)',
+  },
+  introProgressTrack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    zIndex: 5,
+  },
+  introProgressFill: {
+    height: '100%',
+    backgroundColor: '#fbbf24',
   },
 });

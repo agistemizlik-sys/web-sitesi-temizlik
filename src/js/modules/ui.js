@@ -258,20 +258,33 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
     }
   });
 
-  // Escape closes intro video, modals, language menu, or mobile drawer cleanly
+  // Entry Promo Ad Video Overlay — instant autoplay, live countdown/progress bar, X closes cleanly
   const introModal = document.getElementById('introVideoModal');
   const introVideo = document.getElementById('introWelcomeVideo');
   const introCloseBtn = document.getElementById('introCloseBtn');
+  const introSkipBtn = document.getElementById('introSkipBtn');
+  const introSkipLabel = document.getElementById('introSkipLabel');
   const introBackdrop = document.getElementById('introBackdrop');
   const introMuteBtn = document.getElementById('introMuteBtn');
   const introMuteIcon = document.getElementById('introMuteIcon');
   const introMuteLabel = document.getElementById('introMuteLabel');
+  const introPlayFallback = document.getElementById('introPlayFallback');
+  const introTimerText = document.getElementById('introTimerText');
+  const introProgressFill = document.getElementById('introProgressFill');
+  let introRafId = 0;
 
   const INTRO_SOUND_COPY = {
-    tr: { unmute: 'Sesi Aç', mute: 'Sesi Kapat' },
-    en: { unmute: 'Unmute', mute: 'Mute' },
-    pl: { unmute: 'Włącz dźwięk', mute: 'Wycisz' },
-    de: { unmute: 'Ton an', mute: 'Ton aus' },
+    tr: { unmute: 'Sesi Aç', mute: 'Sesi Kapat', skip: 'Siteye Geç' },
+    en: { unmute: 'Unmute', mute: 'Mute', skip: 'Enter Site' },
+    pl: { unmute: 'Włącz dźwięk', mute: 'Wycisz', skip: 'Pomiń' },
+    de: { unmute: 'Ton an', mute: 'Ton aus', skip: 'Überspringen' },
+  };
+
+  const formatCountdown = (remainingSec) => {
+    const secs = Math.max(0, Math.ceil(remainingSec));
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
   };
 
   const syncIntroMuteUi = () => {
@@ -279,13 +292,63 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
     const c = INTRO_SOUND_COPY[getLang()] || INTRO_SOUND_COPY.tr;
     const isMuted = introVideo.muted;
     introMuteBtn.setAttribute('aria-pressed', String(!isMuted));
+    introMuteBtn.classList.toggle('is-muted', isMuted);
     if (introMuteIcon) introMuteIcon.textContent = isMuted ? '🔇' : '🔊';
     if (introMuteLabel) introMuteLabel.textContent = isMuted ? c.unmute : c.mute;
+    if (introSkipLabel) introSkipLabel.textContent = c.skip;
+  };
+
+  const tickIntroProgress = () => {
+    if (!introModal || introModal.hidden || !introVideo) {
+      introRafId = 0;
+      return;
+    }
+    const dur = Number.isFinite(introVideo.duration) && introVideo.duration > 0 ? introVideo.duration : 17.125;
+    const cur = introVideo.currentTime || 0;
+    const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
+    if (introProgressFill) introProgressFill.style.width = `${pct.toFixed(2)}%`;
+    if (introTimerText) introTimerText.textContent = formatCountdown(Math.max(0, dur - cur));
+    introRafId = window.requestAnimationFrame(tickIntroProgress);
+  };
+
+  const ensureIntroPlay = () => {
+    if (!introModal || introModal.hidden || !introVideo) return;
+    introVideo.defaultMuted = true;
+    introVideo.playsInline = true;
+    introVideo.setAttribute('playsinline', '');
+    if (introVideo.muted) {
+      introVideo.setAttribute('muted', '');
+    }
+    const p = introVideo.play?.();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (introPlayFallback) introPlayFallback.hidden = true;
+      }).catch(() => {
+        // Fallback: force muted & retry once; if still blocked by strict policy, reveal instant play button
+        introVideo.muted = true;
+        introVideo.setAttribute('muted', '');
+        syncIntroMuteUi();
+        const retry = introVideo.play?.();
+        if (retry && typeof retry.then === 'function') {
+          retry
+            .then(() => {
+              if (introPlayFallback) introPlayFallback.hidden = true;
+            })
+            .catch(() => {
+              if (introPlayFallback) introPlayFallback.hidden = false;
+            });
+        }
+      });
+    }
   };
 
   const closeIntroVideo = () => {
     if (!introModal || introModal.hidden) return;
     introModal.hidden = true;
+    if (introRafId) {
+      window.cancelAnimationFrame(introRafId);
+      introRafId = 0;
+    }
     if (introVideo) {
       try {
         introVideo.pause();
@@ -299,18 +362,58 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
     }
   };
 
+  const toggleIntroSound = () => {
+    if (!introVideo) return;
+    introVideo.muted = !introVideo.muted;
+    if (!introVideo.muted) {
+      introVideo.removeAttribute('muted');
+    } else {
+      introVideo.setAttribute('muted', '');
+    }
+    introVideo.play?.().catch(() => {});
+    if (introPlayFallback) introPlayFallback.hidden = true;
+    syncIntroMuteUi();
+  };
+
   if (introModal && !introModal.hidden) {
     document.body.classList.add('rx-lock');
     syncIntroMuteUi();
-    introVideo?.play?.().catch(() => {});
+    if (introVideo) {
+      introVideo.muted = true;
+      introVideo.defaultMuted = true;
+      introVideo.addEventListener('playing', () => {
+        if (introPlayFallback) introPlayFallback.hidden = true;
+      });
+      introVideo.addEventListener('loadedmetadata', ensureIntroPlay);
+      introVideo.addEventListener('canplay', ensureIntroPlay);
+      introVideo.addEventListener('click', toggleIntroSound);
+      ensureIntroPlay();
+      if (introVideo.readyState === 0) {
+        introVideo.load();
+      }
+      introRafId = window.requestAnimationFrame(tickIntroProgress);
+    }
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && introModal && !introModal.hidden && introVideo?.paused) {
+      ensureIntroPlay();
+    }
+  });
+
   introCloseBtn?.addEventListener('click', closeIntroVideo);
+  introSkipBtn?.addEventListener('click', closeIntroVideo);
   introBackdrop?.addEventListener('click', closeIntroVideo);
-  introMuteBtn?.addEventListener('click', () => {
+  introMuteBtn?.addEventListener('click', toggleIntroSound);
+  introPlayFallback?.addEventListener('click', () => {
     if (!introVideo) return;
-    introVideo.muted = !introVideo.muted;
-    introVideo.play?.().catch(() => {});
+    introVideo.muted = false;
+    introVideo.removeAttribute('muted');
+    introVideo.play?.().catch(() => {
+      introVideo.muted = true;
+      introVideo.play?.().catch(() => {});
+    });
+    introPlayFallback.hidden = true;
     syncIntroMuteUi();
   });
 

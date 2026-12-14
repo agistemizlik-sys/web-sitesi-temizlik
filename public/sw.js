@@ -1,4 +1,4 @@
-const CACHE_NAME = 'relaxax-pwa-v5.1.0';
+const CACHE_NAME = 'relaxax-pwa-v5.2.0';
 const PRECACHE_ASSETS = [
   '/offline.html',
   '/favicon.svg',

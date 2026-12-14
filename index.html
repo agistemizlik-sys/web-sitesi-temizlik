@@ -1078,7 +1078,7 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- DISMISSIBLE ENTRY INTRO VIDEO OVERLAY (Plays on entry, X closes)       -->
+  <!-- DISMISSIBLE ENTRY PROMO AD VIDEO OVERLAY (Plays on entry, X closes)    -->
   <!-- ====================================================================== -->
   <div class="rx-intro-modal" id="introVideoModal" role="dialog" aria-modal="true" aria-label="RELAXAX Tanıtım Videosu">
     <div class="rx-intro-modal__backdrop" id="introBackdrop"></div>
@@ -1086,23 +1086,40 @@
       <video
         id="introWelcomeVideo"
         class="rx-intro-modal__video"
-        src="/videos/intro_welcome.mp4"
-        poster="/videos/intro_welcome_poster.webp"
+        src="/videos/intro_welcome.mp4?v=2"
+        poster="/videos/intro_welcome_poster.webp?v=2"
         autoplay
         muted
         loop
         playsinline
+        webkit-playsinline
         preload="auto"
       ></video>
+      <div class="rx-intro-modal__scrim-top" aria-hidden="true"></div>
+      <div class="rx-intro-modal__scrim-bottom" aria-hidden="true"></div>
       <div class="rx-intro-modal__top">
-        <span class="rx-intro-modal__brand">RELAXAX</span>
+        <span class="rx-intro-modal__brand">
+          <span class="rx-intro-modal__live-dot" aria-hidden="true"></span>
+          <span>RELAXAX</span>
+          <span class="rx-intro-modal__timer" id="introTimerText">0:17</span>
+        </span>
         <button type="button" class="rx-intro-modal__close" id="introCloseBtn" aria-label="Kapat">✕</button>
       </div>
+      <button type="button" class="rx-intro-modal__play-fallback" id="introPlayFallback" hidden aria-label="Videoyu Oynat">
+        <span aria-hidden="true">▶</span>
+      </button>
       <div class="rx-intro-modal__bottom">
-        <button type="button" class="rx-intro-modal__mute" id="introMuteBtn" aria-pressed="false">
+        <button type="button" class="rx-intro-modal__mute is-muted" id="introMuteBtn" aria-pressed="false">
           <span id="introMuteIcon" aria-hidden="true">🔇</span>
           <span id="introMuteLabel">Sesi Aç</span>
         </button>
+        <button type="button" class="rx-intro-modal__skip" id="introSkipBtn">
+          <span id="introSkipLabel">Siteye Geç</span>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
+      <div class="rx-intro-modal__progress" aria-hidden="true">
+        <div class="rx-intro-modal__progress-fill" id="introProgressFill"></div>
       </div>
     </div>
   </div>
