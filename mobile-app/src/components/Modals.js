@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  Platform,
+  Image,
   Modal,
   View,
   Text,
@@ -17,8 +19,11 @@ import {
   Building2,
   ArrowRight,
   FileText,
+  Volume2,
+  VolumeX,
 } from 'lucide-react-native';
 import { COLORS, FONTS, RADII, SHADOWS } from '../theme';
+import { MEDIA } from '../data/media';
 import { COMPANY, INSPECTION_ROOMS, buildWhatsAppUrl } from '../data/cities';
 import {
   LEGAL_DOCS,
@@ -29,9 +34,9 @@ import {
 import BrandMark from './BrandMark';
 
 const LANG_OPTIONS = [
-  { code: 'tr', label: 'Türkçe', sub: 'TRY (₺) · 9 Şehir' },
+  { code: 'tr', label: 'Türkçe', sub: 'TRY (₺) · İzmir · Gaziantep · Kocaeli' },
   { code: 'en', label: 'English', sub: 'International · TR & PL' },
-  { code: 'pl', label: 'Polski', sub: 'PLN (zł) · Warszawa' },
+  { code: 'pl', label: 'Polski', sub: 'PLN (zł) · Warszawa · Kraków' },
   { code: 'de', label: 'Deutsch', sub: 'International · TR & PL' },
 ];
 
@@ -456,6 +461,124 @@ export function LegalModal({ visible, lang, initialTab = 'terms', onClose }) {
   );
 }
 
+// 6. Dismissible Entry Intro Video Overlay (9:16 Portrait Cinema Card)
+const INTRO_SOUND_COPY = {
+  tr: { unmute: 'SESİ AÇ', mute: 'SESİ KAPAT' },
+  en: { unmute: 'UNMUTE', mute: 'MUTE' },
+  pl: { unmute: 'WŁĄCZ DŹWIĘK', mute: 'WYCISZ' },
+  de: { unmute: 'TON AN', mute: 'TON AUS' },
+};
+
+export function IntroVideoModal({ visible, lang = 'tr', onClose }) {
+  const [muted, setMuted] = useState(true);
+  const videoRef = useRef(null);
+  const soundCopy = INTRO_SOUND_COPY[lang] || INTRO_SOUND_COPY.tr;
+
+  const handleClose = () => {
+    if (videoRef.current && typeof videoRef.current.pause === 'function') {
+      try {
+        videoRef.current.pause();
+        videoRef.current.currentTime = 0;
+      } catch {
+        // Safe ignore
+      }
+    }
+    onClose?.();
+  };
+
+  const toggleMute = () => {
+    setMuted((prev) => {
+      const next = !prev;
+      if (videoRef.current) {
+        videoRef.current.muted = next;
+        videoRef.current.play?.().catch?.(() => {});
+      }
+      return next;
+    });
+  };
+
+  if (!visible) return null;
+
+  return (
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={handleClose}>
+      <View style={styles.introBackdrop}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFillObject}
+          activeOpacity={1}
+          onPress={handleClose}
+          accessibilityLabel="Close intro video"
+        />
+        <View style={styles.introFrame}>
+          <Image
+            source={MEDIA.introPoster}
+            style={styles.introMedia}
+            resizeMode="cover"
+          />
+          {Platform.OS === 'web'
+            ? React.createElement('video', {
+                ref: videoRef,
+                src:
+                  typeof MEDIA.introVideo === 'string'
+                    ? MEDIA.introVideo
+                    : MEDIA.introVideo?.uri || MEDIA.introVideo?.default || '',
+                poster:
+                  typeof MEDIA.introPoster === 'string'
+                    ? MEDIA.introPoster
+                    : MEDIA.introPoster?.uri || MEDIA.introPoster?.default || '',
+                autoPlay: true,
+                muted,
+                loop: true,
+                playsInline: true,
+                style: {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                },
+              })
+            : null}
+
+          <View style={styles.introTopBar}>
+            <View style={styles.introBrandPill}>
+              <Text style={styles.introBrandText}>RELAXAX</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.introCloseBtn}
+              onPress={handleClose}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Kapat"
+            >
+              <X size={20} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+
+          {Platform.OS === 'web' && (
+            <View style={styles.introBottomBar}>
+              <TouchableOpacity
+                style={styles.introMuteBtn}
+                onPress={toggleMute}
+                activeOpacity={0.85}
+              >
+                {muted ? (
+                  <VolumeX size={14} color="#fde68a" />
+                ) : (
+                  <Volume2 size={14} color="#fde68a" />
+                )}
+                <Text style={styles.introMuteText}>
+                  {muted ? soundCopy.unmute : soundCopy.mute}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
   drawerScreen: {
     flex: 1,
@@ -839,6 +962,91 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 1,
+    color: '#ffffff',
+  },
+
+  introBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 11, 20, 0.86)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  introFrame: {
+    width: '90%',
+    maxWidth: 380,
+    maxHeight: '84%',
+    aspectRatio: 9 / 16,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: '#070b14',
+    borderWidth: 1.5,
+    borderColor: 'rgba(251, 191, 36, 0.58)',
+    position: 'relative',
+    ...SHADOWS.darkCard,
+  },
+  introMedia: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  introTopBar: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 4,
+  },
+  introBrandPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+    backgroundColor: 'rgba(7, 11, 20, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  introBrandText: {
+    fontFamily: FONTS.display,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 2.2,
+    color: '#fde68a',
+  },
+  introCloseBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(7, 11, 20, 0.84)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  introBottomBar: {
+    position: 'absolute',
+    left: 12,
+    bottom: 14,
+    zIndex: 4,
+  },
+  introMuteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: RADII.pill,
+    backgroundColor: 'rgba(7, 11, 20, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  introMuteText: {
+    fontFamily: FONTS.mono,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
     color: '#ffffff',
   },
 });

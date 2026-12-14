@@ -31,6 +31,7 @@ import AppHeader from './src/components/AppHeader';
 import {
   CertificateModal,
   DrawerModal,
+  IntroVideoModal,
   LanguageModal,
   LegalModal,
   VipModal,
@@ -88,6 +89,7 @@ function AppShell() {
   });
 
   // Modals state (No login modal, no voice assistant modal)
+  const [introOpen, setIntroOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [certModalOpen, setCertModalOpen] = useState(false);
@@ -207,6 +209,7 @@ function AppShell() {
 
   const isDarkTab = activeTab === 'calc';
   const anyModalOpen =
+    introOpen ||
     drawerOpen ||
     langModalOpen ||
     certModalOpen ||
@@ -456,6 +459,12 @@ function AppShell() {
         lang={lang}
         initialTab={legalModalState.tab}
         onClose={() => setLegalModalState((s) => ({ ...s, open: false }))}
+      />
+
+      <IntroVideoModal
+        visible={introOpen}
+        lang={lang}
+        onClose={() => setIntroOpen(false)}
       />
     </SafeAreaView>
   );

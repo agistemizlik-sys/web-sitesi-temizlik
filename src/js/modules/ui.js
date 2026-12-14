@@ -258,9 +258,68 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
     }
   });
 
-  // Escape closes modals, language menu, or mobile drawer cleanly
+  // Escape closes intro video, modals, language menu, or mobile drawer cleanly
+  const introModal = document.getElementById('introVideoModal');
+  const introVideo = document.getElementById('introWelcomeVideo');
+  const introCloseBtn = document.getElementById('introCloseBtn');
+  const introBackdrop = document.getElementById('introBackdrop');
+  const introMuteBtn = document.getElementById('introMuteBtn');
+  const introMuteIcon = document.getElementById('introMuteIcon');
+  const introMuteLabel = document.getElementById('introMuteLabel');
+
+  const INTRO_SOUND_COPY = {
+    tr: { unmute: 'Sesi Aç', mute: 'Sesi Kapat' },
+    en: { unmute: 'Unmute', mute: 'Mute' },
+    pl: { unmute: 'Włącz dźwięk', mute: 'Wycisz' },
+    de: { unmute: 'Ton an', mute: 'Ton aus' },
+  };
+
+  const syncIntroMuteUi = () => {
+    if (!introVideo || !introMuteBtn) return;
+    const c = INTRO_SOUND_COPY[getLang()] || INTRO_SOUND_COPY.tr;
+    const isMuted = introVideo.muted;
+    introMuteBtn.setAttribute('aria-pressed', String(!isMuted));
+    if (introMuteIcon) introMuteIcon.textContent = isMuted ? '🔇' : '🔊';
+    if (introMuteLabel) introMuteLabel.textContent = isMuted ? c.unmute : c.mute;
+  };
+
+  const closeIntroVideo = () => {
+    if (!introModal || introModal.hidden) return;
+    introModal.hidden = true;
+    if (introVideo) {
+      try {
+        introVideo.pause();
+        introVideo.currentTime = 0;
+      } catch {
+        // Safe ignore
+      }
+    }
+    if (openModals.size === 0 && !isMobileDrawerOpen()) {
+      document.body.classList.remove('rx-lock');
+    }
+  };
+
+  if (introModal && !introModal.hidden) {
+    document.body.classList.add('rx-lock');
+    syncIntroMuteUi();
+    introVideo?.play?.().catch(() => {});
+  }
+
+  introCloseBtn?.addEventListener('click', closeIntroVideo);
+  introBackdrop?.addEventListener('click', closeIntroVideo);
+  introMuteBtn?.addEventListener('click', () => {
+    if (!introVideo) return;
+    introVideo.muted = !introVideo.muted;
+    introVideo.play?.().catch(() => {});
+    syncIntroMuteUi();
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (introModal && !introModal.hidden) {
+      closeIntroVideo();
+      return;
+    }
     if (closeTopModal()) return;
     if (langMenu && !langMenu.hidden) {
       closeLangMenu();
@@ -292,6 +351,7 @@ export function initUiShell({ getLang, onLanguageChange, getDict }) {
       if (burgerLabel && !isMobileDrawerOpen()) {
         burgerLabel.textContent = dict.nav.menu;
       }
+      syncIntroMuteUi();
     },
   };
 }
