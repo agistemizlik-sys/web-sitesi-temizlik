@@ -9,13 +9,35 @@
   right: 0;
   z-index: 60;
   padding-top: env(safe-area-inset-top, 0px);
-  background: rgba(247, 244, 238, 0.78);
+  background: rgba(247, 244, 238, 0.84);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
-  transition: background-color 0.25s var(--ease);
+  transition: background-color 0.3s var(--ease), border-color 0.3s var(--ease), color 0.3s var(--ease);
 }
 .rx-hdr.is-solid { background: rgba(247, 244, 238, 0.94); }
+
+/* Transparent cinema-glass header while inside the full-screen hero */
+body.rx-in-hero .rx-hdr {
+  background: linear-gradient(180deg, rgba(12, 10, 9, 0.56) 0%, rgba(12, 10, 9, 0.16) 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+body.rx-in-hero .rx-brand__word,
+body.rx-in-hero .rx-burger { color: #ffffff; }
+body.rx-in-hero .rx-burger__lines::before,
+body.rx-in-hero .rx-burger__lines::after { background: #ffffff; }
+body.rx-in-hero .rx-nav a { color: rgba(247, 244, 238, 0.86); }
+body.rx-in-hero .rx-nav a:hover { color: #fde68a; }
+body.rx-in-hero .rx-lang__btn {
+  background: rgba(12, 10, 9, 0.42);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+body.rx-in-hero .rx-hdr__cta {
+  background: #fbbf24;
+  border-color: #fbbf24;
+  color: #090e1c;
+}
 
 .rx-hdr__inner {
   display: flex;

@@ -49,6 +49,7 @@ function AppShell() {
   const insets = useSafeAreaInsets();
   const [lang, setLang] = useState(() => storageGet(STORAGE_KEYS.lang, 'tr') || 'tr');
   const [activeTab, setActiveTab] = useState('explore'); // 'explore' | 'track' | 'calc'
+  const [heroInView, setHeroInView] = useState(true);
   const [exploreScrollTarget, setExploreScrollTarget] = useState(null);
   const [pendingTrackCode, setPendingTrackCode] = useState(null);
 
@@ -232,14 +233,16 @@ function AppShell() {
         backgroundColor={isDarkTab ? COLORS.calcBg : COLORS.bg}
       />
 
-      {/* TOP HEADER (Clean: Brand + Language + MENÜ, no Login) */}
+      {/* TOP HEADER (Clean: Brand + Language + MENÜ, floats transparently over full-screen hero) */}
       <AppHeader
         lang={lang}
         dict={dict}
         drawerOpen={drawerOpen}
         darkMode={isDarkTab}
+        overHero={activeTab === 'explore' && heroInView}
         onPressBrand={() => {
           setActiveTab('explore');
+          setHeroInView(true);
           setExploreScrollTarget('top');
         }}
         onPressLang={() => setLangModalOpen(true)}
@@ -273,6 +276,7 @@ function AppShell() {
             currency={currency}
             scrollTarget={exploreScrollTarget}
             onClearScrollTarget={() => setExploreScrollTarget(null)}
+            onHeroPresenceChange={setHeroInView}
             onSelectService={(svcId) => {
               updateBooking({ service: svcId });
               setActiveTab('calc');
@@ -485,7 +489,6 @@ const styles = StyleSheet.create({
   safeRoot: {
     flex: 1,
     width: '100%',
-    maxWidth: Platform.OS === 'web' ? 520 : undefined,
     alignSelf: 'center',
   },
   mainBody: {

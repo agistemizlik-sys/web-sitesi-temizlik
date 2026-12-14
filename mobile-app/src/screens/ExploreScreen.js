@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -25,9 +26,19 @@ import {
 } from 'lucide-react-native';
 import { COLORS, FONTS, RADII, SHADOWS } from '../theme';
 import { MEDIA } from '../data/media';
+import { HERO_FRAMES } from '../data/heroFrames';
 import { SERVICES, formatMoney } from '../data/pricing';
 import { COUNTRIES, CITIES, COMPANY, formatCityEta, buildWhatsAppUrl } from '../data/cities';
 import { copyToClipboard, openExternalUrl } from '../utils/api';
+
+const HERO_FRAME_COUNT = HERO_FRAMES.length;
+const HERO_VIDEO_END_P = 0.8;
+
+function resolveAssetUri(asset) {
+  if (!asset) return '';
+  if (typeof asset === 'string') return asset;
+  return asset.uri || asset.default || '';
+}
 
 export default function ExploreScreen({
   lang,
@@ -36,6 +47,7 @@ export default function ExploreScreen({
   currency,
   scrollTarget,
   onClearScrollTarget,
+  onHeroPresenceChange,
   onSelectService,
   onSelectPackage,
   onSelectCountry,
@@ -45,10 +57,24 @@ export default function ExploreScreen({
   onOpenLegal,
   onShowToast,
 }) {
+  const { width: winW, height: winH } = useWindowDimensions();
+  const stageH = Math.max(520, Math.round(winH || 800));
+  const heroTrackH = Math.round(stageH * 2.85);
+  const heroScrollable = Math.max(1, heroTrackH - stageH);
+
   const scrollRef = useRef(null);
-  const heroVideoRef = useRef(null);
+  const heroCanvasRef = useRef(null);
+  const loadedFramesRef = useRef(new Array(HERO_FRAME_COUNT).fill(null));
+  const targetPRef = useRef(0);
+  const currentPRef = useRef(0);
+  const lastFrameRef = useRef(-1);
+  const rafRef = useRef(null);
+  const lastInHeroRef = useRef(true);
   const sectionY = useRef({});
+
   const [heroScrollPct, setHeroScrollPct] = useState(0);
+  const [heroExitP, setHeroExitP] = useState(0);
+  const [nativeFrameIdx, setNativeFrameIdx] = useState(0);
   const [countryTab, setCountryTab] = useState(lang === 'pl' ? 'PL' : 'TR');
   const [openFaq, setOpenFaq] = useState(0);
   const [copiedKey, setCopiedKey] = useState(null);
@@ -57,35 +83,164 @@ export default function ExploreScreen({
     setCountryTab(lang === 'pl' ? 'PL' : 'TR');
   }, [lang]);
 
+  // Draw crisp HiDPI cover-cropped WebP frame on Web Canvas
+  const drawFrameOnCanvas = (idx) => {
+    if (Platform.OS !== 'web') return;
+    const canvas = heroCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+
+    const list = loadedFramesRef.current;
+    let img = list[idx];
+    if (!img) {
+      for (let off = 1; off < HERO_FRAME_COUNT; off += 1) {
+        if (idx - off >= 0 && list[idx - off]) {
+          img = list[idx - off];
+          break;
+        }
+        if (idx + off < HERO_FRAME_COUNT && list[idx + off]) {
+          img = list[idx + off];
+          break;
+        }
+      }
+    }
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.max(1, Math.round((canvas.clientWidth || winW || 390) * dpr));
+    const ch = Math.max(1, Math.round((canvas.clientHeight || stageH || 800) * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    const scale = Math.max(cw / iw, ch / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = (cw - dw) * 0.5;
+    const dy = (ch - dh) * 0.5;
+    ctx.drawImage(img, dx, dy, dw, dh);
+  };
+
+  // Preload all 50 WebP frames progressively on Web (frame 0 + keyframes first)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    let alive = true;
+
+    const loadIdx = (i) => {
+      if (loadedFramesRef.current[i]) return;
+      const uri = resolveAssetUri(HERO_FRAMES[i]);
+      if (!uri) return;
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (!alive) return;
+        loadedFramesRef.current[i] = img;
+        const desired = Math.min(
+          HERO_FRAME_COUNT - 1,
+          Math.max(0, Math.round(Math.min(1, currentPRef.current / HERO_VIDEO_END_P) * (HERO_FRAME_COUNT - 1))),
+        );
+        if (i === 0 || Math.abs(i - desired) <= 1) {
+          drawFrameOnCanvas(desired);
+        }
+      };
+      img.src = uri;
+    };
+
+    loadIdx(0);
+    for (let i = 4; i < HERO_FRAME_COUNT; i += 4) loadIdx(i);
+    for (let i = 1; i < HERO_FRAME_COUNT; i += 1) {
+      if (i % 4 !== 0) loadIdx(i);
+    }
+
+    return () => {
+      alive = false;
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-paint active frame cleanly when viewport resizes
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      drawFrameOnCanvas(Math.max(0, lastFrameRef.current));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [winW, stageH]);
+
   useEffect(() => {
     if (!scrollTarget) return;
     if (scrollTarget === 'top') {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } else if (sectionY.current[scrollTarget] !== undefined) {
+      const baseOffset = scrollTarget === 'manifesto' ? 0 : sectionY.current.manifesto ?? heroTrackH;
       scrollRef.current?.scrollTo({
-        y: Math.max(0, sectionY.current[scrollTarget] - 12),
+        y: Math.max(0, baseOffset + sectionY.current[scrollTarget] - 62),
         animated: true,
       });
     }
     onClearScrollTarget?.();
-  }, [scrollTarget, onClearScrollTarget]);
+  }, [scrollTarget, onClearScrollTarget, heroTrackH]);
+
+  const applyProgress = (p) => {
+    const videoP = Math.max(0, Math.min(1, p / HERO_VIDEO_END_P));
+    const rawExit = Math.max(0, Math.min(1, (p - HERO_VIDEO_END_P) / (1 - HERO_VIDEO_END_P)));
+    const easedExit = rawExit * rawExit * (3 - 2 * rawExit);
+
+    const pct = Math.round(videoP * 100);
+    setHeroScrollPct((prev) => (prev === pct ? prev : pct));
+    setHeroExitP((prev) => (Math.abs(prev - easedExit) < 0.01 ? prev : easedExit));
+
+    const inHero = p < 0.9;
+    if (inHero !== lastInHeroRef.current) {
+      lastInHeroRef.current = inHero;
+      onHeroPresenceChange?.(inHero);
+    }
+
+    const frameIdx = Math.min(HERO_FRAME_COUNT - 1, Math.max(0, Math.round(videoP * (HERO_FRAME_COUNT - 1))));
+    if (frameIdx !== lastFrameRef.current) {
+      lastFrameRef.current = frameIdx;
+      if (Platform.OS === 'web') {
+        drawFrameOnCanvas(frameIdx);
+      } else {
+        setNativeFrameIdx(frameIdx);
+      }
+    }
+  };
 
   const handleScroll = (e) => {
     const y = e?.nativeEvent?.contentOffset?.y || 0;
-    const p = Math.max(0, Math.min(1, y / 340));
-    const rounded = Math.round(p * 100);
-    if (rounded !== heroScrollPct) setHeroScrollPct(rounded);
-    const vid = heroVideoRef.current;
-    if (vid && Number.isFinite(vid.duration) && vid.duration > 0) {
-      const target = Math.min(Math.max(0, p * vid.duration), Math.max(0, vid.duration - 0.03));
-      if (Math.abs((vid.currentTime || 0) - target) > 0.015) {
-        try {
-          vid.currentTime = target;
-        } catch {
-          // Safe ignore
-        }
+    const p = Math.max(0, Math.min(1, y / heroScrollable));
+    targetPRef.current = p;
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      if (!rafRef.current) {
+        const step = () => {
+          const diff = targetPRef.current - currentPRef.current;
+          if (Math.abs(diff) < 0.001) {
+            currentPRef.current = targetPRef.current;
+            applyProgress(currentPRef.current);
+            rafRef.current = null;
+            return;
+          }
+          currentPRef.current += diff * 0.22;
+          applyProgress(currentPRef.current);
+          rafRef.current = window.requestAnimationFrame(step);
+        };
+        rafRef.current = window.requestAnimationFrame(step);
       }
+    } else {
+      currentPRef.current = p;
+      applyProgress(p);
     }
+  };
+
+  const scrollPastHero = () => {
+    const dest = sectionY.current.manifesto ?? Math.max(heroTrackH - 36, stageH);
+    scrollRef.current?.scrollTo({ y: Math.max(0, dest - 56), animated: true });
   };
 
   const handleCopy = async (key, text) => {
@@ -96,6 +251,160 @@ export default function ExploreScreen({
   };
 
   const filteredCities = CITIES.filter((c) => c.country === countryTab);
+  const wordmarkSize = Math.min(116, Math.max(46, Math.round((winW || 390) * 0.125)));
+
+  const heroStageInner = (
+    <View
+      style={[
+        styles.heroFullStage,
+        {
+          height: stageH,
+          borderRadius: Math.round(heroExitP * 34),
+          opacity: Math.max(0.45, 1 - heroExitP * 0.45),
+          transform: [
+            { translateY: -heroExitP * 34 },
+            { scale: 1 - heroExitP * 0.065 },
+          ],
+        },
+      ]}
+    >
+      {/* Frame 0 Poster (Instant LCP, zero black flash ever) */}
+      <Image
+        source={HERO_FRAMES[Platform.OS === 'web' ? 0 : nativeFrameIdx]}
+        style={styles.heroFullMedia}
+        resizeMode="cover"
+      />
+
+      {/* 60fps 50-Frame HD WebP Scrubbing Canvas on Web */}
+      {Platform.OS === 'web'
+        ? React.createElement('canvas', {
+            ref: heroCanvasRef,
+            style: {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              display: 'block',
+              pointerEvents: 'none',
+            },
+          })
+        : null}
+
+      <LinearGradient
+        colors={[
+          'rgba(12, 10, 9, 0.56)',
+          'rgba(12, 10, 9, 0.14)',
+          'rgba(12, 10, 9, 0.24)',
+          'rgba(12, 10, 9, 0.80)',
+        ]}
+        locations={[0, 0.28, 0.68, 1]}
+        style={styles.heroOverlay}
+      >
+        {/* Top Meta Strip (below floating header) */}
+        <View style={[styles.heroTopBar, { opacity: Math.max(0, 1 - heroExitP * 1.2) }]}>
+          <View style={styles.frostedBadge}>
+            <Text style={styles.frostedBadgeText} numberOfLines={1}>
+              {dict.hero.eyebrow}
+            </Text>
+          </View>
+          <View style={styles.frostedStep}>
+            <Text style={styles.frostedStepText}>
+              {String(heroScrollPct).padStart(2, '0')}%
+            </Text>
+          </View>
+        </View>
+
+        {/* Centered Monumental RELAXAX Wordmark */}
+        <View
+          style={[
+            styles.heroCenterBrand,
+            {
+              opacity: Math.max(0, 1 - heroExitP * 1.35),
+              transform: [
+                { translateY: -(heroScrollPct / 100) * 14 - heroExitP * 46 },
+                { scale: 1 + (heroScrollPct / 100) * 0.055 - heroExitP * 0.08 },
+              ],
+            },
+          ]}
+        >
+          <Text style={[styles.heroWordmark, { fontSize: wordmarkSize, lineHeight: Math.round(wordmarkSize * 1.04) }]}>
+            RELAXAX
+          </Text>
+          <Text style={styles.heroSubtitle}>
+            {dict.hero.stops.foyer.title}{' '}
+            <Text style={styles.heroTitleEm}>{dict.hero.stops.foyer.titleEm}</Text>
+          </Text>
+        </View>
+
+        {/* Bottom CTAs + Golden Scroll Track + Downward Transition Cue */}
+        <View
+          style={[
+            styles.heroBottomStack,
+            {
+              opacity: Math.max(0, 1 - heroExitP * 1.4),
+              transform: [{ translateY: heroExitP * 24 }],
+            },
+          ]}
+        >
+          <View style={styles.heroCtaRow}>
+            <TouchableOpacity
+              style={styles.heroGoldBtn}
+              onPress={onGoCalculator}
+              activeOpacity={0.86}
+            >
+              <Text style={styles.heroGoldBtnText}>{dict.hero.ctaPrimary}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.heroGlassBtn}
+              onPress={() => {
+                const base = sectionY.current.manifesto ?? heroTrackH;
+                const y = base + (sectionY.current.services ?? 300);
+                scrollRef.current?.scrollTo({ y: Math.max(0, y - 62), animated: true });
+              }}
+              activeOpacity={0.82}
+            >
+              <Text style={styles.heroGlassBtnText}>{dict.hero.ctaSecondary}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.heroScrollTrack}>
+            <View
+              style={[
+                styles.heroScrollFill,
+                { width: `${Math.max(4, heroScrollPct)}%` },
+              ]}
+            />
+          </View>
+
+          <TouchableOpacity onPress={scrollPastHero} activeOpacity={0.8}>
+            <Text style={styles.heroScrollCue}>
+              {dict.hero.scrollCue || dict.hero.hint}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Cinematic Downward Transition Pill (Reveals as video completes 100%) */}
+        {heroExitP > 0.04 && (
+          <TouchableOpacity
+            style={[
+              styles.heroExitPill,
+              {
+                opacity: Math.min(1, heroExitP * 1.25),
+                transform: [{ translateY: (1 - heroExitP) * 26 }],
+              },
+            ]}
+            onPress={scrollPastHero}
+            activeOpacity={0.85}
+          >
+            <View style={styles.heroExitBeam} />
+            <ChevronDown size={18} color="#fde68a" />
+            <ChevronDown size={14} color="rgba(253, 230, 138, 0.65)" style={{ marginTop: -10 }} />
+          </TouchableOpacity>
+        )}
+      </LinearGradient>
+    </View>
+  );
 
   return (
     <ScrollView
@@ -106,126 +415,56 @@ export default function ExploreScreen({
       onScroll={handleScroll}
       scrollEventThrottle={16}
     >
-      {/* 1. SCROLL-LINKED ARCHITECTURAL HERO VIDEO + MONUMENTAL RELAXAX WORDMARK */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroImageWrap}>
-          <Image
-            source={MEDIA.heroScrollPoster}
-            style={styles.heroImage}
-            resizeMode="cover"
-          />
-          {Platform.OS === 'web'
-            ? React.createElement('video', {
-                ref: heroVideoRef,
-                src:
-                  typeof MEDIA.heroScrollVideo === 'string'
-                    ? MEDIA.heroScrollVideo
-                    : MEDIA.heroScrollVideo?.uri || MEDIA.heroScrollVideo?.default || '',
-                poster:
-                  typeof MEDIA.heroScrollPoster === 'string'
-                    ? MEDIA.heroScrollPoster
-                    : MEDIA.heroScrollPoster?.uri || MEDIA.heroScrollPoster?.default || '',
-                muted: true,
-                playsInline: true,
-                preload: 'auto',
+      {/* 1. FULL-SCREEN 100VH STICKY SCROLL-SCRUB HERO TRACK */}
+      <View style={[styles.heroTrack, { height: heroTrackH }]}>
+        {Platform.OS === 'web'
+          ? React.createElement(
+              'div',
+              {
                 style: {
-                  position: 'absolute',
+                  position: 'sticky',
                   top: 0,
-                  left: 0,
                   width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  pointerEvents: 'none',
+                  height: `${stageH}px`,
+                  overflow: 'hidden',
+                  backgroundColor: '#0d0c0b',
                 },
-              })
-            : null}
+              },
+              heroStageInner,
+            )
+          : heroStageInner}
+      </View>
 
-          <LinearGradient
-            colors={[
-              'rgba(12, 10, 9, 0.56)',
-              'rgba(12, 10, 9, 0.24)',
-              'rgba(12, 10, 9, 0.34)',
-              'rgba(12, 10, 9, 0.80)',
-            ]}
-            locations={[0, 0.35, 0.68, 1]}
-            style={styles.heroOverlay}
-          >
-            <View style={styles.heroTopBar}>
-              <View style={styles.frostedBadge}>
-                <Text style={styles.frostedBadgeText} numberOfLines={1}>
-                  {dict.hero.eyebrow}
-                </Text>
-              </View>
-              <View style={styles.frostedStep}>
-                <Text style={styles.frostedStepText}>
-                  {String(heroScrollPct).padStart(2, '0')}%
-                </Text>
-              </View>
+      {/* RISING ALABASTER CURTAIN SHEET (Cinematic Downward Transition Landing) */}
+      <View
+        style={[
+          styles.sectionsSheet,
+          {
+            transform: [{ translateY: (1 - heroExitP) * 20 }],
+          },
+        ]}
+        onLayout={(e) => {
+          sectionY.current.manifesto = e.nativeEvent.layout.y;
+        }}
+      >
+        <View style={styles.sheetTopHandle} />
+        <View style={styles.sectionsInner}>
+          {/* 2. MANIFESTO STRIP */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionEyebrow}>{dict.manifesto.eyebrow}</Text>
+            <View style={styles.manifestoStack}>
+              {dict.manifesto.items.map((item) => (
+                <View key={item.num} style={styles.manifestoCard}>
+                  <Text style={styles.manifestoNum}>{item.num}</Text>
+                  <View style={styles.manifestoTextCol}>
+                    <Text style={styles.manifestoTitle}>{item.title}</Text>
+                    <Text style={styles.mutedBody}>{item.desc}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
-
-            <View style={styles.heroCenterBrand}>
-              <Text style={styles.heroWordmark}>RELAXAX</Text>
-              <Text style={styles.heroSubtitle}>
-                {dict.hero.stops.foyer.title}{' '}
-                <Text style={styles.heroTitleEm}>{dict.hero.stops.foyer.titleEm}</Text>
-              </Text>
-            </View>
-
-            <View style={styles.heroScrollFooter}>
-              <View style={styles.heroScrollTrack}>
-                <View
-                  style={[
-                    styles.heroScrollFill,
-                    { width: `${Math.max(6, heroScrollPct)}%` },
-                  ]}
-                />
-              </View>
-              <Text style={styles.heroScrollCue}>
-                {dict.hero.scrollCue || dict.hero.hint}
-              </Text>
-            </View>
-          </LinearGradient>
-        </View>
-
-        <View style={styles.heroControlsPanel}>
-          <View style={styles.heroCtaRow}>
-            <TouchableOpacity
-              style={styles.primaryInkBtn}
-              onPress={onGoCalculator}
-              activeOpacity={0.86}
-            >
-              <Text style={styles.primaryInkBtnText}>{dict.hero.ctaPrimary}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.secondaryLineBtn}
-              onPress={() => {
-                const y = sectionY.current.services ?? 520;
-                scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
-              }}
-              activeOpacity={0.82}
-            >
-              <Text style={styles.secondaryLineBtnText}>{dict.hero.ctaSecondary}</Text>
-            </TouchableOpacity>
+            <Text style={styles.manifestoFoot}>{dict.manifesto.foot}</Text>
           </View>
-        </View>
-      </View>
-
-      {/* 2. MANIFESTO STRIP */}
-      <View style={styles.sectionBlock}>
-        <Text style={styles.sectionEyebrow}>{dict.manifesto.eyebrow}</Text>
-        <View style={styles.manifestoStack}>
-          {dict.manifesto.items.map((item) => (
-            <View key={item.num} style={styles.manifestoCard}>
-              <Text style={styles.manifestoNum}>{item.num}</Text>
-              <View style={styles.manifestoTextCol}>
-                <Text style={styles.manifestoTitle}>{item.title}</Text>
-                <Text style={styles.mutedBody}>{item.desc}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-        <Text style={styles.manifestoFoot}>{dict.manifesto.foot}</Text>
-      </View>
 
       {/* 2B. 01 COUNTRY & ACTIVE CITIES (TR: Izmir, Gaziantep, Kocaeli | PL: Warsaw, Krakow | DE: Inactive) */}
       <View
@@ -726,70 +965,75 @@ export default function ExploreScreen({
           </View>
         </LinearGradient>
       </View>
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg },
-  content: { padding: 14, paddingBottom: 112 },
+  screen: { flex: 1, backgroundColor: '#0d0c0b' },
+  content: { padding: 0, paddingBottom: 112, backgroundColor: COLORS.bg },
 
-  heroCard: {
-    borderRadius: RADII.dash,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    overflow: 'hidden',
-    ...SHADOWS.card,
-  },
-  heroImageWrap: {
+  heroTrack: {
     width: '100%',
-    height: 410,
+    backgroundColor: '#0d0c0b',
+    overflow: 'visible',
+  },
+  heroFullStage: {
+    width: '100%',
     position: 'relative',
+    overflow: 'hidden',
     backgroundColor: '#0d0c0b',
   },
-  heroImage: {
+  heroFullMedia: {
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
   },
   heroOverlay: {
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'space-between',
-    padding: 15,
+    paddingTop: 72,
+    paddingHorizontal: 18,
+    paddingBottom: 88,
   },
   heroTopBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
   },
   frostedBadge: {
     flexShrink: 1,
     backgroundColor: 'rgba(12, 10, 9, 0.56)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.24)',
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADII.btn,
   },
   frostedBadgeText: {
     fontFamily: FONTS.mono,
-    fontSize: 8.5,
+    fontSize: 9,
     fontWeight: '700',
     letterSpacing: 1,
     color: '#f7f4ee',
   },
   frostedStep: {
     backgroundColor: 'rgba(24, 22, 19, 0.72)',
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADII.btn,
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.45)',
+    borderColor: 'rgba(251, 191, 36, 0.5)',
   },
   frostedStepText: {
     fontFamily: FONTS.mono,
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '700',
     color: '#fef3c7',
     letterSpacing: 0.7,
@@ -797,34 +1041,75 @@ const styles = StyleSheet.create({
   heroCenterBrand: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 10,
   },
   heroWordmark: {
     fontFamily: FONTS.display,
-    fontSize: 44,
-    lineHeight: 48,
     fontWeight: '700',
-    letterSpacing: 7,
+    letterSpacing: 10,
     color: '#ffffff',
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.65)',
+    textShadowOffset: { width: 0, height: 6 },
+    textShadowRadius: 24,
   },
   heroSubtitle: {
     fontFamily: FONTS.display,
-    fontSize: 17,
-    lineHeight: 22,
+    fontSize: 19,
+    lineHeight: 24,
     color: 'rgba(247, 244, 238, 0.94)',
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.7)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 12,
   },
   heroTitleEm: {
     fontStyle: 'italic',
     color: '#fde68a',
   },
-  heroScrollFooter: {
+  heroBottomStack: {
     alignItems: 'center',
-    gap: 7,
+    gap: 12,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+  },
+  heroGoldBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: RADII.btn,
+    backgroundColor: COLORS.calcGold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  heroGoldBtnText: {
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: COLORS.calcBg,
+  },
+  heroGlassBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: RADII.btn,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  heroGlassBtnText: {
+    fontFamily: FONTS.mono,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.1,
+    color: '#ffffff',
   },
   heroScrollTrack: {
-    width: '62%',
+    width: '68%',
     height: 2.5,
     borderRadius: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.24)',
@@ -836,21 +1121,59 @@ const styles = StyleSheet.create({
   },
   heroScrollCue: {
     fontFamily: FONTS.mono,
-    fontSize: 9,
+    fontSize: 9.5,
     letterSpacing: 1.2,
-    color: 'rgba(247, 244, 238, 0.85)',
+    color: 'rgba(247, 244, 238, 0.9)',
     textAlign: 'center',
   },
+  heroExitPill: {
+    position: 'absolute',
+    bottom: 84,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(12, 10, 9, 0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.58)',
+    borderRadius: RADII.pill,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroExitBeam: {
+    width: 2,
+    height: 16,
+    backgroundColor: '#fbbf24',
+    marginBottom: 4,
+  },
 
-  heroControlsPanel: {
-    padding: 14,
-    backgroundColor: COLORS.surface,
-    gap: 10,
+  sectionsSheet: {
+    backgroundColor: COLORS.bg,
+    marginTop: -38,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(212, 165, 86, 0.45)',
+    paddingTop: 12,
+    ...SHADOWS.card,
+  },
+  sheetTopHandle: {
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(155, 112, 36, 0.35)',
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  sectionsInner: {
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+    paddingHorizontal: 14,
   },
   heroCtaRow: {
+    width: '100%',
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 2,
+    gap: 10,
   },
   primaryInkBtn: {
     flex: 1,

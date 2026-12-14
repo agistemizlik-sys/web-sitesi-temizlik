@@ -214,51 +214,70 @@
 
   <main id="main-content">
     <!-- ==================================================================== -->
-    <!-- HERO: SCROLL-LINKED ARCHITECTURAL VIDEO + MONUMENTAL RELAXAX TITLE   -->
+    <!-- HERO: FULL-SCREEN SCROLL-SCRUB 50-FRAME CANVAS + EXIT TRANSITION     -->
     <!-- ==================================================================== -->
     <section class="rx-hero" id="ev-turu" aria-label="RELAXAX Ana Giriş">
       <div class="rx-hero__sticky">
-        <div class="rx-hero__media" id="walkthroughStage">
-          <video
-            id="walkthroughVideo"
-            class="rx-hero__video"
-            src="/videos/hero_scroll.mp4"
-            poster="/videos/hero_scroll_poster.webp"
-            playsinline
-            muted
-            preload="auto"
-            aria-hidden="true"
-          ></video>
-          <div class="rx-hero__scrim" aria-hidden="true"></div>
-        </div>
-
-        <div class="rx-hero__meta">
-          <span class="rx-mono" data-t="hero.eyebrow">HEPA-14 · 140°C BUHAR · 48 NOKTA PROTOKOLÜ</span>
-          <span class="rx-mono rx-tabular" id="heroScrollPct">00%</span>
-        </div>
-
-        <div class="rx-hero__center">
-          <h1 class="rx-hero__wordmark" id="heroWordmark">RELAXAX</h1>
-          <p class="rx-hero__subtitle" id="heroSubtitle">
-            <span data-t="hero.stops.foyer.title">Tek dokunuş.</span>
-            <em data-t="hero.stops.foyer.titleEm">Kusursuz ferahlık.</em>
-          </p>
-        </div>
-
-        <div class="rx-hero__bottom">
-          <div class="rx-hero__ctas">
-            <a href="#hesapla" class="rx-btn rx-btn--gold" data-t="hero.ctaPrimary">FİYAT HESAPLA</a>
-            <a href="#hizmetler" class="rx-btn rx-btn--glass" data-t="hero.ctaSecondary">HİZMETLERİ KEŞFET</a>
+        <div class="rx-hero__stage" id="walkthroughStage">
+          <div class="rx-hero__media">
+            <img
+              id="walkthroughPoster"
+              class="rx-hero__poster"
+              src="/videos/hero_scroll_poster.webp"
+              alt=""
+              fetchpriority="high"
+              aria-hidden="true"
+            />
+            <canvas
+              id="walkthroughCanvas"
+              class="rx-hero__canvas"
+              aria-hidden="true"
+            ></canvas>
+            <div class="rx-hero__scrim" aria-hidden="true"></div>
           </div>
 
-          <div class="rx-hero__scroll-track" aria-hidden="true">
-            <div class="rx-hero__scroll-fill" id="heroScrollFill"></div>
+          <div class="rx-hero__meta">
+            <span class="rx-mono" data-t="hero.eyebrow">HEPA-14 · 140°C BUHAR · 48 NOKTA PROTOKOLÜ</span>
+            <span class="rx-mono rx-tabular" id="heroScrollPct">00%</span>
           </div>
 
-          <div class="rx-hero__cue">
-            <span class="rx-hero__cue-line" aria-hidden="true"></span>
-            <span class="rx-mono" data-t="hero.scrollCue">VİDEOYU İLERLETMEK İÇİN AŞAĞI KAYDIRIN</span>
+          <div class="rx-hero__center">
+            <h1 class="rx-hero__wordmark" id="heroWordmark">RELAXAX</h1>
+            <p class="rx-hero__subtitle" id="heroSubtitle">
+              <span data-t="hero.stops.foyer.title">Tek dokunuş.</span>
+              <em data-t="hero.stops.foyer.titleEm">Kusursuz ferahlık.</em>
+            </p>
           </div>
+
+          <div class="rx-hero__bottom">
+            <div class="rx-hero__ctas">
+              <a href="#hesapla" class="rx-btn rx-btn--gold" data-t="hero.ctaPrimary">FİYAT HESAPLA</a>
+              <a href="#hizmetler" class="rx-btn rx-btn--glass" data-t="hero.ctaSecondary">HİZMETLERİ KEŞFET</a>
+            </div>
+
+            <div class="rx-hero__scroll-track" aria-hidden="true">
+              <div class="rx-hero__scroll-fill" id="heroScrollFill"></div>
+            </div>
+
+            <button type="button" class="rx-hero__cue" id="heroDownCueBtn" aria-label="Aşağı bölüme geç">
+              <span class="rx-hero__cue-line" aria-hidden="true"></span>
+              <span class="rx-mono" data-t="hero.scrollCue">VİDEOYU İLERLETMEK İÇİN AŞAĞI KAYDIRIN</span>
+            </button>
+          </div>
+
+          <!-- Cinematic Downward Transition Cue (Activates as video finishes) -->
+          <button
+            type="button"
+            class="rx-hero__exit-veil"
+            id="heroExitScrollBtn"
+            aria-label="İçeriğe geç"
+          >
+            <span class="rx-hero__exit-beam" aria-hidden="true"></span>
+            <span class="rx-hero__exit-chevrons" aria-hidden="true">
+              <span></span>
+              <span></span>
+            </span>
+          </button>
         </div>
       </div>
     </section>

@@ -490,7 +490,7 @@ export default function LiveTrackScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  content: { padding: 14, paddingBottom: 112, gap: 16 },
+  content: { padding: 14, paddingBottom: 112, gap: 16, width: '100%', maxWidth: 760, alignSelf: 'center' },
 
   sectionHead: { marginBottom: 2 },
   sectionNum: {

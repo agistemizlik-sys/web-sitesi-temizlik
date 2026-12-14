@@ -1270,7 +1270,7 @@ export default function CalculatorScreen({
 
 const styles = StyleSheet.create({
   gradient: { flex: 1 },
-  content: { padding: 14, paddingBottom: 112, gap: 14 },
+  content: { padding: 14, paddingBottom: 112, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' },
 
   heroHead: { alignItems: 'center', paddingTop: 4, gap: 10 },
   topPillsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

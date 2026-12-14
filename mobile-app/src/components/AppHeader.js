@@ -9,22 +9,46 @@ export default function AppHeader({
   dict,
   drawerOpen,
   darkMode = false,
+  overHero = false,
   onPressBrand,
   onPressLang,
   onToggleDrawer,
 }) {
-  const bg = darkMode ? 'rgba(7, 11, 20, 0.94)' : 'rgba(247, 244, 238, 0.94)';
-  const border = darkMode ? 'rgba(251, 191, 36, 0.22)' : COLORS.line;
-  const ink = darkMode ? COLORS.calcInk : COLORS.ink;
-  const subPillBg = darkMode ? 'rgba(15, 23, 42, 0.92)' : COLORS.surface;
-  const subPillBorder = darkMode ? 'rgba(251, 191, 36, 0.34)' : COLORS.line2;
-  const menuBg = darkMode ? COLORS.calcGold : COLORS.ink;
-  const menuText = darkMode ? COLORS.calcBg : COLORS.bg;
+  const isDarkUi = darkMode || overHero;
+  const bg = overHero
+    ? 'rgba(12, 10, 9, 0.34)'
+    : darkMode
+      ? 'rgba(7, 11, 20, 0.94)'
+      : 'rgba(247, 244, 238, 0.94)';
+  const border = overHero
+    ? 'rgba(255, 255, 255, 0.14)'
+    : darkMode
+      ? 'rgba(251, 191, 36, 0.22)'
+      : COLORS.line;
+  const ink = isDarkUi ? '#ffffff' : COLORS.ink;
+  const subPillBg = overHero
+    ? 'rgba(12, 10, 9, 0.45)'
+    : darkMode
+      ? 'rgba(15, 23, 42, 0.92)'
+      : COLORS.surface;
+  const subPillBorder = overHero
+    ? 'rgba(255, 255, 255, 0.26)'
+    : darkMode
+      ? 'rgba(251, 191, 36, 0.34)'
+      : COLORS.line2;
+  const menuBg = isDarkUi ? COLORS.calcGold : COLORS.ink;
+  const menuText = isDarkUi ? COLORS.calcBg : COLORS.bg;
 
   return (
-    <View style={[styles.header, { backgroundColor: bg, borderBottomColor: border }]}>
+    <View
+      style={[
+        styles.header,
+        overHero && styles.headerFloating,
+        { backgroundColor: bg, borderBottomColor: border },
+      ]}
+    >
       <TouchableOpacity style={styles.brand} onPress={onPressBrand} activeOpacity={0.8}>
-        <BrandMark size={22} dark={darkMode} />
+        <BrandMark size={22} dark={isDarkUi} />
         <Text style={[styles.brandText, { color: ink }]}>RELAXAX</Text>
       </TouchableOpacity>
 
@@ -37,7 +61,7 @@ export default function AppHeader({
           accessibilityLabel="Language"
         >
           <Text style={[styles.pillText, { color: ink }]}>{String(lang || 'tr').toUpperCase()}</Text>
-          <ChevronDown size={13} color={darkMode ? COLORS.calcGold : COLORS.ink2} />
+          <ChevronDown size={13} color={isDarkUi ? COLORS.calcGold : COLORS.ink2} />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -66,6 +90,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     zIndex: 50,
+  },
+  headerFloating: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   brand: {
     flexDirection: 'row',
